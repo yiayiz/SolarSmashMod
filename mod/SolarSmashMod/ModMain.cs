@@ -7,7 +7,7 @@ using UnityEngine.UI;
 using Il2CppParadyme.PlanetSmash.Controllers;
 using Il2CppParadyme.Tween;
 
-[assembly: MelonInfo(typeof(SolarSmashMod.ModMain), "Solar Smash Mod: New Weapons", "1.1.0", "Stuart")]
+[assembly: MelonInfo(typeof(SolarSmashMod.ModMain), "Solar Smash Mod: New Weapons", "1.2.0", "Stuart")]
 [assembly: MelonGame]
 
 namespace SolarSmashMod;
@@ -83,14 +83,19 @@ public class ModMain : MelonMod
         return true;
     }
 
-    private static void NativeWeaponSelectedPrefix()
+    private static bool NativeWeaponSelectedPrefix(Il2Cpp.WeaponSpawner __0, bool __2)
     {
         try
         {
-            if (Runtime != null && Runtime.HasActive)
+            if (NativeBar.HandleSpawner(__0, __2)) return false;
+            if (Runtime != null && Runtime.HasActive && __0 != null && __2)
+            {
+                Instance?.LoggerInstance.Msg("[Native] native weapon selected: " + __0.WeaponName);
                 Instance?.CancelModWeapons(true);
+            }
         }
         catch { }
+        return true;
     }
 
     private static void PlanetResetPostfix()
@@ -104,6 +109,7 @@ public class ModMain : MelonMod
         {
             if (Runtime == null) return;
             Runtime.SetWeapon(w);
+            if (w == CustomWeapon.Droplet) Ui?.Expand();
             Ui?.Refresh();
             if (Ui != null) Ui.SetStatus(Runtime.Status);
             if (!fromNative)
@@ -170,6 +176,7 @@ public class ModMain : MelonMod
         Ui = null;
         _dragging = false;
         try { Runtime?.ResetAll(); } catch { }
+        try { NativeBar.Reset(); } catch { }
     }
 
     private bool IsInGameplay()
@@ -181,6 +188,11 @@ public class ModMain : MelonMod
             return menu.mode == UIWeaponMenu.GameMode.Planet;
         }
         catch { return false; }
+    }
+
+    public override void OnLateUpdate()
+    {
+        try { if (IsInGameplay()) NativeBar.LateTick(); } catch { }
     }
 
     public override void OnUpdate()
@@ -258,6 +270,7 @@ public class ModMain : MelonMod
                 Runtime.Update(dt, pointerDown && !overUi, pointerJustDown && !overUi, onPlanet, worldHit);
             Ui.RefreshIfNeeded(Runtime);
             Ui.SetStatus(Runtime.Status);
+            NativeBar.Tick(dt);
         }
         catch (Exception e)
         {

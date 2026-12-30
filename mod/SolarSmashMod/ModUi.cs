@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.EventSystems;
@@ -22,13 +23,16 @@ internal sealed class ModUi
     private const float TabsH = 40f;
     private const float ContentTop = 94f;
     private const float StatusH = 62f;
-    private const float WeaponPageH = 286f;
-    private const float MagicPageH = 234f;
+    private const float WeaponPageH = 350f;
+    private const float MagicPageH = 738f;
     private const float BtnW = 239f;
     private const float BtnH = 54f;
     private const float BtnGap = 6f;
+    private const float SpellBtnH = 42f;
+    private const float SpellBtnGap = 4f;
     private const float Col0 = 8f;
     private const float Col1 = 253f;
+    private const float TabW = 239f;
 
     private GameObject _canvasGo;
     private Canvas _canvas;
@@ -39,6 +43,8 @@ internal sealed class ModUi
     private RectTransform _collapseRt;
     private RectTransform _weaponPage;
     private RectTransform _magicPage;
+    private RectTransform _tabWeaponRt;
+    private RectTransform _tabMagicRt;
     private RectTransform _dropCfg;
     private Image _panelBg;
     private Image _tabWeaponImg;
@@ -47,15 +53,18 @@ internal sealed class ModUi
     private Il2CppTMPro.TextMeshProUGUI _dropCountText;
     private Il2CppTMPro.TextMeshProUGUI _dropSpeedText;
     private Il2CppTMPro.TextMeshProUGUI _collapseLabel;
+    private Il2CppTMPro.TextMeshProUGUI _titleText;
 
-    private readonly Image[] _weaponImgs = new Image[5];
-    private readonly Image[] _magicImgs = new Image[8];
+    private readonly Image[] _weaponImgs = new Image[7];
+    private readonly Image[] _magicImgs = new Image[32];
 
     private WeaponRuntime _rt;
     private Il2CppTMPro.TMP_FontAsset _font;
+    private bool _fontTried;
+    private bool _cjkOk;
     private bool _collapsed;
     private bool _built;
-    private bool _magicTab;
+    private int _tab;
     private string _lastStatus;
     private int _lastCount = -1;
     private float _lastSpeed = -1f;
@@ -63,25 +72,40 @@ internal sealed class ModUi
     private MagicSpell _lastSpell = MagicSpell.None;
     private Vector2 _dragLastScreen;
 
-    private static readonly string[] WeaponLabels =
+    internal static readonly string[] WeaponLabelsEn =
     {
         "Super Ice Ray",
         "Devour Whale",
         "Dual-Vector Foil",
         "Trisolaris Droplet",
         "Death Star",
+        "Photoid Spike",
+        "4D Slice",
     };
 
-    private static readonly CustomWeapon[] WeaponOrder =
+    internal static readonly string[] WeaponLabelsZh =
+    {
+        "超级冰射线",
+        "吞噬鲸鱼",
+        "二向箔",
+        "三体水滴",
+        "死星",
+        "光粒钉",
+        "四维切割",
+    };
+
+    internal static readonly CustomWeapon[] WeaponOrder =
     {
         CustomWeapon.IceRay,
         CustomWeapon.Whale,
         CustomWeapon.Foil,
         CustomWeapon.Droplet,
         CustomWeapon.DeathStar,
+        CustomWeapon.Spike,
+        CustomWeapon.Slice4D,
     };
 
-    private static readonly string[] MagicLabels =
+    internal static readonly string[] SpellLabelsEn =
     {
         "Fireball",
         "Lightning Bolt",
@@ -91,9 +115,69 @@ internal sealed class ModUi
         "Frost Ring",
         "Death Ripple",
         "Armageddon",
+        "Pyroblast",
+        "Chaos Bolt",
+        "Shadow Bolt",
+        "Lava Burst",
+        "Smite",
+        "Frost Nova",
+        "Blizzard",
+        "Arcane Explosion",
+        "Hellfire",
+        "Holy Nova",
+        "Consecration",
+        "Thunderstorm",
+        "Magic Arrow",
+        "Ice Bolt",
+        "Implosion",
+        "Dark Fire",
+        "Starburst",
+        "Dragon Breath",
+        "Rock Blast",
+        "Acid Burst",
+        "Poison Cloud",
+        "Sunray",
+        "Death Blossom",
+        "Mass Distortion",
     };
 
-    private static readonly MagicSpell[] MagicOrder =
+    internal static readonly string[] SpellLabelsZh =
+    {
+        "火球术",
+        "闪电术",
+        "连锁闪电",
+        "陨石雨",
+        "地狱烈焰",
+        "寒冰环",
+        "死亡波纹",
+        "末日审判",
+        "炎爆术",
+        "混乱箭",
+        "暗影箭",
+        "熔岩爆裂",
+        "惩击",
+        "冰霜新星",
+        "暴风雪",
+        "奥术爆炸",
+        "地狱火",
+        "神圣新星",
+        "奉献",
+        "雷暴",
+        "魔法箭",
+        "寒冰箭",
+        "内爆",
+        "黑暗之火",
+        "星光爆发",
+        "龙息",
+        "落石",
+        "酸液喷发",
+        "毒云",
+        "日光射线",
+        "死亡之花",
+        "质量扭曲",
+    };
+
+    internal static readonly MagicSpell[] MagicOrder =
     {
         MagicSpell.Fireball,
         MagicSpell.Lightning,
@@ -103,7 +187,48 @@ internal sealed class ModUi
         MagicSpell.FrostRing,
         MagicSpell.DeathRipple,
         MagicSpell.Armageddon,
+        MagicSpell.Pyroblast,
+        MagicSpell.ChaosBolt,
+        MagicSpell.ShadowBolt,
+        MagicSpell.LavaBurst,
+        MagicSpell.Smite,
+        MagicSpell.FrostNova,
+        MagicSpell.Blizzard,
+        MagicSpell.ArcaneExplosion,
+        MagicSpell.Hellfire,
+        MagicSpell.HolyNova,
+        MagicSpell.Consecration,
+        MagicSpell.Thunderstorm,
+        MagicSpell.MagicArrow,
+        MagicSpell.IceBolt,
+        MagicSpell.Implosion,
+        MagicSpell.DarkFire,
+        MagicSpell.Starburst,
+        MagicSpell.DragonBreath,
+        MagicSpell.RockBlast,
+        MagicSpell.AcidBurst,
+        MagicSpell.PoisonCloud,
+        MagicSpell.Sunray,
+        MagicSpell.DeathBlossom,
+        MagicSpell.MassDistortion,
     };
+
+    internal static Il2CppTMPro.TMP_FontAsset CjkFont;
+    internal static bool CjkOk;
+
+    public static string WeaponLabel(CustomWeapon w)
+    {
+        for (int i = 0; i < WeaponOrder.Length; i++)
+            if (WeaponOrder[i] == w) return CjkOk ? WeaponLabelsZh[i] : WeaponLabelsEn[i];
+        return w.ToString();
+    }
+
+    public static string SpellLabel(MagicSpell s)
+    {
+        for (int i = 0; i < MagicOrder.Length; i++)
+            if (MagicOrder[i] == s) return CjkOk ? SpellLabelsZh[i] : SpellLabelsEn[i];
+        return s.ToString();
+    }
 
     public bool Exists => _canvasGo != null && _panel != null;
 
@@ -113,6 +238,7 @@ internal sealed class ModUi
         try
         {
             EnsureEventSystem();
+            ResolveFont();
             _canvasGo = new GameObject("SolarSmashMod_Canvas");
             _canvas = _canvasGo.AddComponent<Canvas>();
             _canvas.renderMode = RenderMode.ScreenSpaceOverlay;
@@ -136,21 +262,23 @@ internal sealed class ModUi
             headerBg.color = HeaderBg;
             headerBg.raycastTarget = true;
 
-            var title = CreateText(_header, "Title", "MOD MENU", 25f, new Color(0.62f, 0.92f, 1f, 1f), Il2CppTMPro.TextAlignmentOptions.MidlineLeft, new Vector2(0f, 0f), new Vector2(1f, 1f), new Vector2(0.5f, 0.5f), new Vector2(0f, 0f), new Vector2(0f, 0f));
-            SetOffsets(title.rectTransform, 16f, 0f, 190f, 0f);
+            _titleText = CreateText(_header, "Title", _cjkOk ? "MOD 菜单" : "MOD MENU", 25f, new Color(0.62f, 0.92f, 1f, 1f), Il2CppTMPro.TextAlignmentOptions.MidlineLeft, new Vector2(0f, 0f), new Vector2(1f, 1f), new Vector2(0.5f, 0.5f), new Vector2(0f, 0f), new Vector2(0f, 0f));
+            SetOffsets(_titleText.rectTransform, 16f, 0f, 190f, 0f);
 
             _cancelRt = CreateRect("Cancel", _header, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-8f, -6f), new Vector2(78f, 36f));
-            CreateButton(_cancelRt, SmallBtn, "OFF", 20f, () => ModMain.Instance?.CancelModWeapons(), true);
+            CreateButton(_cancelRt, SmallBtn, _cjkOk ? "关闭" : "OFF", 20f, () => ModMain.Instance?.CancelModWeapons(), true);
             _collapseRt = CreateRect("Collapse", _header, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-92f, -6f), new Vector2(78f, 36f));
-            var cbtn = CreateButton(_collapseRt, SmallBtn, "HIDE", 20f, ToggleCollapsed, true);
+            var cbtn = CreateButton(_collapseRt, SmallBtn, _cjkOk ? "收起" : "HIDE", 20f, ToggleCollapsed, true);
             _collapseLabel = cbtn != null ? cbtn.GetComponentInChildren<Il2CppTMPro.TextMeshProUGUI>() : null;
 
-            var tabW = new Vector2(239f, TabsH);
-            var tabWeaponRt = CreateRect("TabWeapons", _panel, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(Col0, -HeaderH - 4f), tabW);
-            var tb = CreateButton(tabWeaponRt, TabIdle, "WEAPONS", 20f, () => SetTab(false), true);
+            var tabSize = new Vector2(TabW, TabsH);
+            var tabWeaponRt = CreateRect("TabWeapons", _panel, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(Col0, -HeaderH - 4f), tabSize);
+            _tabWeaponRt = tabWeaponRt;
+            var tb = CreateButton(tabWeaponRt, TabIdle, _cjkOk ? "武器 WEAPONS" : "WEAPONS", 20f, () => SetTab(0), true);
             _tabWeaponImg = tb != null ? tb.GetComponent<Image>() : null;
-            var tabMagicRt = CreateRect("TabMagic", _panel, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(Col1, -HeaderH - 4f), tabW);
-            var mb = CreateButton(tabMagicRt, TabIdle, "MAGIC", 20f, () => SetTab(true), true);
+            var tabMagicRt = CreateRect("TabMagic", _panel, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(Col1, -HeaderH - 4f), tabSize);
+            _tabMagicRt = tabMagicRt;
+            var mb = CreateButton(tabMagicRt, TabIdle, _cjkOk ? "魔法 MAGIC" : "MAGIC", 20f, () => SetTab(1), true);
             _tabMagicImg = mb != null ? mb.GetComponent<Image>() : null;
 
             _weaponPage = CreateRect("WeaponPage", _panel, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), Vector2.zero, new Vector2(0f, 0f));
@@ -166,26 +294,27 @@ internal sealed class ModUi
                 var rtBtn = CreateRect("Weapon_" + w, _weaponPage, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
                     new Vector2(col == 0 ? Col0 : Col1, -row * (BtnH + BtnGap)), new Vector2(BtnW, BtnH));
                 var idx = i;
-                var btn = CreateButton(rtBtn, BtnNormal, WeaponLabels[i], 21f, () => ModMain.Instance?.SelectWeapon(WeaponOrder[idx]));
+                var label = _cjkOk ? WeaponLabelsZh[i] : WeaponLabelsEn[i];
+                var btn = CreateButton(rtBtn, BtnNormal, label, _cjkOk ? 24f : 21f, () => ModMain.Instance?.SelectWeapon(WeaponOrder[idx]));
                 _weaponImgs[i] = btn != null ? btn.GetComponent<Image>() : null;
             }
 
-            float cfgTop = 3 * BtnH + 2 * BtnGap + 8f;
+            float cfgTop = 4 * BtnH + 3 * BtnGap + 8f;
             _dropCfg = CreateRect("DropletCfg", _weaponPage, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(Col0, -cfgTop), new Vector2(484f, 104f));
             var cfgBg = _dropCfg.gameObject.AddComponent<Image>();
             cfgBg.color = new Color(0.07f, 0.10f, 0.18f, 0.94f);
             cfgBg.raycastTarget = true;
 
-            CreateText(_dropCfg, "CountLabel", "HITS", 22f, TextMain, Il2CppTMPro.TextAlignmentOptions.MidlineLeft, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(14f, -4f), new Vector2(80f, 44f));
-            _dropCountText = CreateText(_dropCfg, "CountValue", "20", 26f, new Color(0.65f, 0.95f, 1f, 1f), Il2CppTMPro.TextAlignmentOptions.Midline, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(96f, -4f), new Vector2(64f, 44f));
+            CreateText(_dropCfg, "CountLabel", _cjkOk ? "撞击次数" : "HITS", 22f, TextMain, Il2CppTMPro.TextAlignmentOptions.MidlineLeft, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(14f, -4f), new Vector2(84f, 44f));
+            _dropCountText = CreateText(_dropCfg, "CountValue", "20", 26f, new Color(0.65f, 0.95f, 1f, 1f), Il2CppTMPro.TextAlignmentOptions.Midline, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(100f, -4f), new Vector2(64f, 44f));
             var cMinus = CreateRect("CountMinus", _dropCfg, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(170f, -4f), new Vector2(64f, 44f));
             CreateButton(cMinus, SmallBtn, "-", 28f, () => AdjustDropletCount(-1), true);
             var cPlus = CreateRect("CountPlus", _dropCfg, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(240f, -4f), new Vector2(64f, 44f));
             CreateButton(cPlus, SmallBtn, "+", 28f, () => AdjustDropletCount(1), true);
             CreateText(_dropCfg, "CountHint", "1 - 100", 19f, TextDim, Il2CppTMPro.TextAlignmentOptions.MidlineLeft, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(322f, -4f), new Vector2(140f, 44f));
 
-            CreateText(_dropCfg, "SpeedLabel", "SPEED", 22f, TextMain, Il2CppTMPro.TextAlignmentOptions.MidlineLeft, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(14f, -54f), new Vector2(84f, 44f));
-            _dropSpeedText = CreateText(_dropCfg, "SpeedValue", "x1.0", 26f, new Color(0.65f, 0.95f, 1f, 1f), Il2CppTMPro.TextAlignmentOptions.Midline, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(96f, -54f), new Vector2(70f, 44f));
+            CreateText(_dropCfg, "SpeedLabel", _cjkOk ? "速度" : "SPEED", 22f, TextMain, Il2CppTMPro.TextAlignmentOptions.MidlineLeft, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(14f, -54f), new Vector2(84f, 44f));
+            _dropSpeedText = CreateText(_dropCfg, "SpeedValue", "x1.0", 26f, new Color(0.65f, 0.95f, 1f, 1f), Il2CppTMPro.TextAlignmentOptions.Midline, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(100f, -54f), new Vector2(70f, 44f));
             var sMinus = CreateRect("SpeedMinus", _dropCfg, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(170f, -54f), new Vector2(64f, 44f));
             CreateButton(sMinus, SmallBtn, "-", 28f, () => AdjustDropletSpeed(-1), true);
             var sPlus = CreateRect("SpeedPlus", _dropCfg, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(240f, -54f), new Vector2(64f, 44f));
@@ -198,16 +327,19 @@ internal sealed class ModUi
                 int row = i / 2;
                 var s = MagicOrder[i];
                 var rtBtn = CreateRect("Spell_" + s, _magicPage, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
-                    new Vector2(col == 0 ? Col0 : Col1, -row * (BtnH + BtnGap)), new Vector2(BtnW, BtnH));
+                    new Vector2(col == 0 ? Col0 : Col1, -row * (SpellBtnH + SpellBtnGap)), new Vector2(BtnW, SpellBtnH));
                 var idx = i;
-                var btn = CreateButton(rtBtn, BtnNormal, MagicLabels[i], 21f, () => ModMain.Instance?.SelectSpell(MagicOrder[idx]));
+                var label = _cjkOk ? SpellLabelsZh[i] : SpellLabelsEn[i];
+                var btn = CreateButton(rtBtn, BtnNormal, label, _cjkOk ? 21f : 17f, () => ModMain.Instance?.SelectSpell(MagicOrder[idx]));
                 _magicImgs[i] = btn != null ? btn.GetComponent<Image>() : null;
             }
 
             _statusText = CreateText(_panel, "Status", "", 21f, new Color(0.85f, 0.92f, 1f, 1f), Il2CppTMPro.TextAlignmentOptions.TopLeft, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0f, 0f), new Vector2(14f, 8f), new Vector2(-28f, 54f));
 
             _built = true;
-            SetTab(false);
+            _collapsed = true;
+            if (_collapseLabel != null) _collapseLabel.text = _cjkOk ? "展开" : "SHOW";
+            SetTab(0);
             Refresh();
         }
         catch (Exception e)
@@ -229,17 +361,31 @@ internal sealed class ModUi
         catch { }
     }
 
-    private void SetTab(bool magic)
+    private float PageHeight(int tab)
+    {
+        if (tab == 0) return WeaponPageH;
+        return MagicPageH;
+    }
+
+    private void ApplyPanelHeight()
+    {
+        if (_panel == null) return;
+        float h = _collapsed ? HeaderH : HeaderH + ContentTop + PageHeight(_tab) + 8f + StatusH;
+        _panel.sizeDelta = new Vector2(PanelWidth, h);
+    }
+
+    private void SetTab(int tab)
     {
         try
         {
-            _magicTab = magic;
-            if (_weaponPage != null) _weaponPage.gameObject.SetActive(!magic);
-            if (_magicPage != null) _magicPage.gameObject.SetActive(magic);
-            if (_tabWeaponImg != null) _tabWeaponImg.color = magic ? TabIdle : BtnSelected;
-            if (_tabMagicImg != null) _tabMagicImg.color = magic ? BtnSelected : TabIdle;
-            if (_panel != null && !_collapsed)
-                _panel.sizeDelta = new Vector2(PanelWidth, HeaderH + ContentTop + (magic ? MagicPageH : WeaponPageH) + 8f + StatusH);
+            _tab = tab;
+            if (_weaponPage != null) _weaponPage.gameObject.SetActive(!_collapsed && tab == 0);
+            if (_magicPage != null) _magicPage.gameObject.SetActive(!_collapsed && tab == 1);
+            if (_tabWeaponImg != null) _tabWeaponImg.color = tab == 0 ? BtnSelected : TabIdle;
+            if (_tabMagicImg != null) _tabMagicImg.color = tab == 1 ? BtnSelected : TabIdle;
+            if (_tabWeaponRt != null) _tabWeaponRt.gameObject.SetActive(!_collapsed);
+            if (_tabMagicRt != null) _tabMagicRt.gameObject.SetActive(!_collapsed);
+            ApplyPanelHeight();
             Refresh();
         }
         catch { }
@@ -247,16 +393,52 @@ internal sealed class ModUi
 
     private Il2CppTMPro.TMP_FontAsset ResolveFont()
     {
-        if (_font != null) return _font;
-        try { _font = Il2CppTMPro.TMP_Settings.defaultFontAsset; } catch { }
+        if (_font != null || _fontTried) return _font;
+        _fontTried = true;
+        try
+        {
+            string[] paths =
+            {
+                "/system/fonts/NotoSansCJK-Regular.ttc",
+                "/system/fonts/DroidSansFallbackBBK.ttf",
+                "/system/fonts/NotoSansSC-Regular.otf",
+            };
+            foreach (var p in paths)
+            {
+                try
+                {
+                    if (!File.Exists(p)) continue;
+                    var fa = Il2CppTMPro.TMP_FontAsset.CreateFontAsset(p, 0, 48, 4, (UnityEngine.TextCore.LowLevel.GlyphRenderMode)4165, 1024, 1024);
+                    if (fa != null)
+                    {
+                        _font = fa;
+                        _cjkOk = true;
+                        CjkFont = fa;
+                        CjkOk = true;
+                        ModMain.Instance?.LoggerInstance.Msg("[Font] CJK dynamic font loaded from " + p);
+                        break;
+                    }
+                }
+                catch (Exception e)
+                {
+                    ModMain.Instance?.LoggerInstance.Warning("[Font] failed " + p + ": " + e.Message);
+                }
+            }
+        }
+        catch { }
         if (_font == null)
         {
-            try
+            try { _font = Il2CppTMPro.TMP_Settings.defaultFontAsset; } catch { }
+            if (_font == null)
             {
-                var arr = Resources.FindObjectsOfTypeAll<Il2CppTMPro.TMP_FontAsset>();
-                if (arr != null && arr.Length > 0) _font = arr[0];
+                try
+                {
+                    var arr = Resources.FindObjectsOfTypeAll<Il2CppTMPro.TMP_FontAsset>();
+                    if (arr != null && arr.Length > 0) _font = arr[0];
+                }
+                catch { }
             }
-            catch { }
+            ModMain.Instance?.LoggerInstance.Msg("[Font] using default font (CJK unavailable)");
         }
         return _font;
     }
@@ -329,16 +511,27 @@ internal sealed class ModUi
         }
     }
 
+    public void Expand()
+    {
+        try
+        {
+            if (!_built || !_collapsed) return;
+            _collapsed = false;
+            if (_collapseLabel != null) _collapseLabel.text = _cjkOk ? "收起" : "HIDE";
+            SetTab(_tab);
+        }
+        catch { }
+    }
+
     private void ToggleCollapsed()
     {
         try
         {
             _collapsed = !_collapsed;
-            if (_weaponPage != null) _weaponPage.gameObject.SetActive(!_collapsed && !_magicTab);
-            if (_magicPage != null) _magicPage.gameObject.SetActive(!_collapsed && _magicTab);
-            if (_panel != null)
-                _panel.sizeDelta = new Vector2(PanelWidth, _collapsed ? HeaderH : HeaderH + ContentTop + (_magicTab ? MagicPageH : WeaponPageH) + 8f + StatusH);
-            if (_collapseLabel != null) _collapseLabel.text = _collapsed ? "SHOW" : "HIDE";
+            if (_weaponPage != null) _weaponPage.gameObject.SetActive(!_collapsed && _tab == 0);
+            if (_magicPage != null) _magicPage.gameObject.SetActive(!_collapsed && _tab == 1);
+            ApplyPanelHeight();
+            if (_collapseLabel != null) _collapseLabel.text = _collapsed ? (_cjkOk ? "展开" : "SHOW") : (_cjkOk ? "收起" : "HIDE");
         }
         catch { }
     }
@@ -490,6 +683,8 @@ internal sealed class ModUi
         _collapseRt = null;
         _weaponPage = null;
         _magicPage = null;
+        _tabWeaponRt = null;
+        _tabMagicRt = null;
         _dropCfg = null;
         _panelBg = null;
         _tabWeaponImg = null;
@@ -498,6 +693,7 @@ internal sealed class ModUi
         _dropCountText = null;
         _dropSpeedText = null;
         _collapseLabel = null;
+        _titleText = null;
         for (int i = 0; i < _weaponImgs.Length; i++) _weaponImgs[i] = null;
         for (int i = 0; i < _magicImgs.Length; i++) _magicImgs[i] = null;
         _built = false;

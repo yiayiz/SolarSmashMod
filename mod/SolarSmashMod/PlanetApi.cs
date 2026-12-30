@@ -165,6 +165,106 @@ internal static class PlanetApi
         return null;
     }
 
+    private static bool IsDescendantOf(Transform t, Transform ancestor)
+    {
+        try
+        {
+            var p = t;
+            for (int i = 0; i < 64 && p != null; i++)
+            {
+                if (p == ancestor) return true;
+                p = p.parent;
+            }
+        }
+        catch { }
+        return false;
+    }
+
+    public static List<Transform> GetPlanetVisualTargets(VoxelBase vox)
+    {
+        var list = new List<Transform>();
+        try
+        {
+            var vp = PlanetController.voxelParent;
+            if (vp != null) list.Add(vp.transform);
+            if (vox != null) list.Add(vox.transform);
+            var earth = PlanetController.planetShell;
+            if (earth != null)
+            {
+                list.Add(earth.transform);
+                try { if (earth.rend != null) list.Add(earth.rend.transform); } catch { }
+                try { if (earth.clouds != null) list.Add(earth.clouds.transform); } catch { }
+                try { if (earth.atmosphere != null) list.Add(earth.atmosphere.transform); } catch { }
+            }
+        }
+        catch { }
+        var roots = new List<Transform>();
+        for (int i = 0; i < list.Count; i++)
+        {
+            var t = list[i];
+            if (t == null) continue;
+            bool dup = false;
+            for (int j = 0; j < list.Count; j++)
+            {
+                if (i == j) continue;
+                var o = list[j];
+                if (o == null) continue;
+                if (o == t) { if (j < i) { dup = true; break; } continue; }
+                if (IsDescendantOf(t, o)) { dup = true; break; }
+            }
+            if (!dup && !roots.Contains(t)) roots.Add(t);
+        }
+        return roots;
+    }
+
+    public static List<Renderer> GetPlanetRenderers(List<Transform> targets)
+    {
+        var res = new List<Renderer>();
+        try
+        {
+            if (targets != null)
+            {
+                foreach (var t in targets)
+                {
+                    if (t == null) continue;
+                    try
+                    {
+                        var rs = t.GetComponentsInChildren<Renderer>(true);
+                        if (rs != null)
+                        {
+                            foreach (var r in rs)
+                            {
+                                if (r != null && !res.Contains(r)) res.Add(r);
+                            }
+                        }
+                    }
+                    catch { }
+                }
+            }
+            var earth = PlanetController.planetShell;
+            if (earth != null)
+            {
+                try { if (earth.rend != null && !res.Contains(earth.rend)) res.Add(earth.rend); } catch { }
+                try { if (earth.clouds != null) AddRenderers(earth.clouds.transform, res); } catch { }
+                try { if (earth.atmosphere != null) AddRenderers(earth.atmosphere.transform, res); } catch { }
+            }
+        }
+        catch { }
+        return res;
+    }
+
+    private static void AddRenderers(Transform t, List<Renderer> res)
+    {
+        try
+        {
+            if (t == null) return;
+            var rs = t.GetComponentsInChildren<Renderer>(true);
+            if (rs == null) return;
+            foreach (var r in rs) if (r != null && !res.Contains(r)) res.Add(r);
+        }
+        catch { }
+    }
+
     public static int GetPlanetLayerMask()
     {
         int mask = 0;
@@ -273,7 +373,7 @@ internal static class PlanetApi
     {
         try
         {
-            Shader sh = FindShader("Sprites/Default", "Unlit/Transparent", "UI/Default", "Universal Render Pipeline/Lit", "Standard");
+            Shader sh = FindShader("Unlit/Transparent", "Sprites/Default", "UI/Default", "Universal Render Pipeline/Unlit", "Unlit/Texture", "Universal Render Pipeline/Lit", "Standard");
             if (sh == null) return MakeMat(tint);
             var m = new Material(sh);
             if (tex != null)
@@ -284,6 +384,8 @@ internal static class PlanetApi
             }
             try { m.color = tint; } catch { }
             try { if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", tint); } catch { }
+            try { if (m.HasProperty("_RendererColor")) m.SetColor("_RendererColor", Color.white); } catch { }
+            try { if (m.HasProperty("_TintColor")) m.SetColor("_TintColor", tint); } catch { }
             return m;
         }
         catch { return MakeMat(tint); }
@@ -409,10 +511,46 @@ internal static class PlanetApi
                 tris[i * 3 + 1] = i + 1;
                 tris[i * 3 + 2] = ((i + 1) % segments) + 1;
             }
+            var cols = new Color[segments + 1];
+            for (int i = 0; i <= segments; i++) cols[i] = Color.white;
             var mesh = new Mesh();
             mesh.name = "SolarSmashMod_Disc";
             mesh.vertices = verts;
             mesh.uv = uvs;
+            mesh.colors = cols;
+            mesh.triangles = tris;
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+            return mesh;
+        }
+        catch { return null; }
+    }
+
+    public static Mesh BuildQuadMesh()
+    {
+        try
+        {
+            var verts = new[]
+            {
+                new Vector3(-0.5f, -0.5f, 0f),
+                new Vector3(0.5f, -0.5f, 0f),
+                new Vector3(-0.5f, 0.5f, 0f),
+                new Vector3(0.5f, 0.5f, 0f),
+            };
+            var uvs = new[]
+            {
+                new Vector2(0f, 0f),
+                new Vector2(1f, 0f),
+                new Vector2(0f, 1f),
+                new Vector2(1f, 1f),
+            };
+            var cols = new[] { Color.white, Color.white, Color.white, Color.white };
+            var tris = new[] { 0, 2, 1, 2, 3, 1 };
+            var mesh = new Mesh();
+            mesh.name = "SolarSmashMod_Quad";
+            mesh.vertices = verts;
+            mesh.uv = uvs;
+            mesh.colors = cols;
             mesh.triangles = tris;
             mesh.RecalculateNormals();
             mesh.RecalculateBounds();
