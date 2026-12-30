@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <AssemblyName>SolarSmashModWeapons</AssemblyName>
+    <RootNamespace>SolarSmashMod</RootNamespace>
+    <EnableDefaultCompileItems>true</EnableDefaultCompileItems>
+    <DebugType>none</DebugType>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <NoWarn>CS0618;CS0168;CS0219;CS0414;CS0649;CS8632;MSB3277</NoWarn>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <Version>1.1.0</Version>
+  </PropertyGroup>
+  <Import Project="Refs.props" />
+  <ItemGroup>
+    <EmbeddedResource Include="..\..\assets\whale.mesh.gz" LogicalName="SolarSmashMod.Assets.whale.mesh.gz" Condition="Exists('..\..\assets\whale.mesh.gz')" />
+    <EmbeddedResource Include="..\..\assets\whale_tex.jpg" LogicalName="SolarSmashMod.Assets.whale_tex.jpg" Condition="Exists('..\..\assets\whale_tex.jpg')" />
+    <EmbeddedResource Include="..\..\assets\deathstar.mesh.gz" LogicalName="SolarSmashMod.Assets.deathstar.mesh.gz" Condition="Exists('..\..\assets\deathstar.mesh.gz')" />
+  </ItemGroup>
+</Project>

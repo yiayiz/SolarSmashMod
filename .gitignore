@@ -1,0 +1,23 @@
+# Build output
+bin/
+obj/
+build/
+melon_data/
+.tmp/
+.vs/
+*.user
+
+# Never commit game files, patched binaries or packages
+*.apk
+*.idsig
+*.so
+*.aab
+*.dll
+*.pdb
+*.log
+*.bak
+
+# Local model sources (only converted *.mesh.gz assets belong in assets/)
+assets/*.glb
+assets/*.gltf
+assets/*.bin
