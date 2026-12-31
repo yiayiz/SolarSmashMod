@@ -2,9 +2,9 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-An unofficial fan-made mod for the Android version of *Solar Smash*, written in C# and loaded through LemonLoader / MelonLoader. It adds **7 new weapons** and **32 magic spells** on top of the game's own IL2CPP API. The new weapons and spells are embedded directly into the game's own weapon bar categories (with icons and Chinese names, side by side with vanilla weapons, tap to select), while a draggable mod panel stays available as a second entry point.
+An unofficial fan-made mod for the Android version of *Solar Smash*, written in C# and loaded through LemonLoader / MelonLoader. It adds **7 new weapons** and **32 magic spells** on top of the game's own IL2CPP API. The new weapons and spells follow the game's own two-level weapon bar: in the Spaceships category two extra icons — **扩展武器 (extra weapons)** and **魔法 (magic)** — appear right after the vanilla `Wildcard / Haywire / Ironclad`, and tapping one opens the matching 7 weapon / 32 spell tiles above the bar (icons + Chinese names). The draggable mod panel remains as a second entry point.
 
-> Current version: **v1.2.0 (third release)** — native weapon bar integration (39 buttons injected into 7 vanilla categories with icons and Chinese names), Chinese UI (a TMP dynamic font is created from the system CJK font), the WoW-style spells merged into MAGIC plus 12 new *Heroes of Might and Magic III* / *Might and Magic 6–9*-inspired spells (32 spells total), Dual-Vector Foil 2D picture and post-completion planet cleanup fixed, two new weapons (Photoid Spike and 4D Slice), a larger and brighter whale, and all flash effects switched to additive glow.
+> Current version: **v1.3.0 (fourth release)** — the native weapon bar now uses the two-level structure (only two entry icons in Spaceships instead of 39 icons scattered across categories; tapping them opens a 7-weapon / 32-spell picker strip), the mod panel tabs rebuild their page on every switch (fixing the missing magic list), the 7 projectile spells got distinct projectile shapes, trajectories and effects, all 32 spells and 7 weapons carve different destruction patterns on the planet (jagged cracks, rings, crosses, starbursts, spirals, grids, sweeping grooves, bite arcs, …), Dual-Vector Foil keeps its 2D picture on screen until the completion dialog instead of collapsing away, and the Devour Whale now opens/closes a real lower jaw, leaves multi-chunk bite marks and tears planet chunks into its mouth.
 >
 > [中文](README.md) | English
 
@@ -12,34 +12,24 @@ An unofficial fan-made mod for the Android version of *Solar Smash*, written in 
 
 Once you enter planet mode there are two ways to use the mod, and both work at the same time:
 
-1. **The game's own weapon bar**: every category has the mod weapons/spells injected next to the vanilla buttons (procedurally generated icons + Chinese names). Tap one to select it just like a vanilla weapon; the status line shows how to use it.
-2. **The top-left MOD panel**: drag the title bar to move it, `OFF` cancels the active mod weapon, `收起 / 展开` collapses the panel, and the panel has `武器 WEAPONS` and `魔法 MAGIC` tabs (including the droplet's `HITS` and `SPEED` controls).
-
-### Native weapon bar categories
-
-| Vanilla category | Injected mod weapons / spells |
-| --- | --- |
-| Phenomena | Dual-Vector Foil, Photoid Spike + Meteor Shower, Fireball, Inferno, Armageddon, Starburst, Sunray |
-| Projectiles | Trisolaris Droplet + Magic Arrow, Ice Bolt, Pyroblast, Rock Blast |
-| Energy | Super Ice Ray, 4D Slice + Lightning Bolt, Chain Lightning, Thunderstorm, Arcane Explosion, Mass Distortion |
-| Ships | Death Star + Smite, Holy Nova, Consecration, Lava Burst |
-| Monsters | Devour Whale + Dragon Breath, Poison Cloud, Acid Burst, Dark Fire |
-| Defensive | Frost Ring, Frost Nova, Blizzard, Implosion |
-| Spaceships | Chaos Bolt, Shadow Bolt, Hellfire, Death Blossom, Death Ripple |
+1. **The game's own weapon bar (two levels)**: switch to the **Spaceships** category — right after the vanilla `Wildcard / Haywire / Ironclad` there are two extra buttons: **扩展武器** (blue grid icon) and **魔法** (purple sparkle icon). Tapping "扩展武器" pops up 7 weapon tiles above the bar (one row of 7); tapping "魔法" pops up 32 spell tiles (8 columns × 4 rows). Tapping the same entry again collapses it, and it auto-closes when you switch vanilla category, pick a vanilla weapon or reset the planet. The selected tile is highlighted in gold and stays in sync with the top-left panel.
+2. **The top-left MOD panel**: drag the title bar to move it, `OFF` cancels the active mod weapon, `收起 / 展开` collapses the panel, and the panel has `武器 WEAPONS` and `魔法 MAGIC` tabs (the active page is rebuilt on every tab switch; includes the droplet's `HITS` and `SPEED` controls).
 
 ### WEAPONS (7)
 
 | Name | Effect |
 | --- | --- |
 | **Super Ice Ray** | Hold on the planet to aim; a thin light-blue ray charges for 5 seconds and then shatters the planet (releasing early loses the charge) |
-| **Devour Whale** | Tap the planet to summon a realistic baleen whale that bites chunks off the planet until it is full (enlarged and brightened in v1.2.0) |
-| **Dual-Vector Foil** | Tap the planet to launch a foil; it unfolds and flattens the whole planet (including Earth's shell, clouds and atmosphere), turning it into a 2D disc made from a live planet snapshot; it holds for a moment, then rotates, shrinks and collapses the planet to zero. The planet does not reappear afterwards and the completion screen pops up directly; resetting the planet restores everything |
+| **Devour Whale** | Tap the planet to summon a realistic baleen whale: it opens its lower jaw (a separate jaw mesh rotating around a hinge, with a dark mouth cavity) on the approach, lunges and snaps it shut; every bite leaves a curved row of upper/lower tooth pits plus a deep centre, and tears 3–5 planet-coloured chunks that fly into its mouth. It leaves once it is full (or the planet is nearly gone) |
+| **Dual-Vector Foil** | Tap the planet to launch a foil; it unfolds and flattens the whole planet (including Earth's shell, clouds and atmosphere), turning it into a 2D disc made from a live planet snapshot. **The 2D picture stays on screen**; after a short hold the planet's mass is zeroed and the completion screen pops up directly (the disc neither shrinks nor disappears). Resetting the planet restores everything |
 | **Trisolaris Droplet** | Tap the planet to launch a droplet that pierces back and forth; after every exit it changes trajectory. HITS (1–100, default 20) and SPEED (0.25–3.0x) are configurable in the panel |
 | **Death Star** | Tap the planet to charge and fire a red superlaser beam that cuts through the planet; repeatable |
 | **Photoid Spike** | Tap the planet; after a 10-second countdown a black spike with orange stripes slams into the planet, which shatters into debris and drops straight to 0% |
 | **4D Slice** | Tap the planet to cut it with 16 purple lines, then turn its image into a spinning purple 4D hypercube (outer cube textured with the planet snapshot, inner cube translucent purple + purple edges) that shrinks and fades away, destroying the planet to 0% with no leftovers |
 
 ### MAGIC (32)
+
+> Since v1.3.0 every spell carves its own destruction pattern (no longer one generic round blast) and has distinct visuals: lightning spells leave long jagged cracks, Frost Ring / Death Ripple leave ring pits, Smite a cross, Starburst / Frost Nova a starburst, Arcane Explosion a spiral, Hellfire a 3×3 grid, Acid Burst / Poison Cloud scattered shallow pits, Dragon Breath / Sunray sweeping grooves, Meteor Shower craters with ejecta rims, and so on. The 7 projectile spells (Pyroblast, Chaos Bolt, Shadow Bolt, Lava Burst, Smite, Magic Arrow, Ice Bolt) also differ in projectile shape, trajectory (erratic / high arc / light pillar / dart / ice crystal) and impact effects.
 
 **The 8 base spells inspired by *Heroes of Might and Magic III***
 
@@ -91,18 +81,20 @@ Once you enter planet mode there are two ways to use the mod, and both work at t
 ### Misc
 
 - Destroying a planet (mass below 25%) with a mod weapon automatically triggers the game's original planet completion screen.
-- Selecting any vanilla weapon cancels the active mod weapon; resetting the planet cleans up all mod effects and restores the planet (including the renderers hidden by Dual-Vector Foil / 4D Slice).
-- Chinese text: at startup the mod builds a TMP font asset dynamically from the system font `/system/fonts/NotoSansCJK-Regular.ttc`; the mod panel and the buttons injected into the vanilla weapon bar both use it. The status line stays in English.
-- Injected weapon bar buttons are maintained automatically across category switches and planet resets (layout, grid, scale, Chinese label and icon), and are re-injected if the game rebuilds its weapon list.
+- Selecting any vanilla weapon cancels the active mod weapon and closes the picker strip; resetting the planet cleans up all mod effects and restores the planet (including the renderers hidden by Dual-Vector Foil / 4D Slice).
+- Chinese text: at startup the mod builds a TMP font asset dynamically from the system font `/system/fonts/NotoSansCJK-Regular.ttc`; the mod panel, the injected entry buttons and the picker tiles all use it. The status line stays in English.
+- The two injected entry buttons follow the visibility of the vanilla category buttons and are maintained automatically across category switches and planet resets (scale, Chinese label and icon); they are re-injected if the game rebuilds its weapon list.
 
 ## Repository layout
 
 ```
 mod/SolarSmashMod/          Mod source (C# / .NET 8)
   ModMain.cs                Entry point, Harmony patches, input dispatch, lifecycle callbacks
-  ModUi.cs                  Draggable panel UI (WEAPONS / MAGIC tabs, Chinese labels, CJK font)
-  NativeBar.cs              Native weapon bar integration (cloned buttons + procedural icons + maintain/re-inject)
-  IconGen.cs                Procedural icon sprites and fallback planet texture
+  ModUi.cs                  Draggable panel UI (WEAPONS / MAGIC tabs rebuilt on switch, Chinese labels, CJK font)
+  NativeBar.cs              Two-level native bar entries (extra weapons / magic buttons + maintain/re-inject)
+  NativePicker.cs           Popup picker strip (7 weapons 1×7 / 32 spells 4×8 tiles, selection synced with the panel)
+  Patterns.cs               Surface destruction templates (crater / jagged crack / ring / double ring / star / spiral / grid / cross / web / scatter / band / bite arc)
+  IconGen.cs                Procedural icon sprites (incl. entry icons and picker frame) and fallback planet texture
   Weapons.cs                7 weapons + 32 spells + effects + completion trigger
   PlanetApi.cs              Game API wrappers (voxel damage, planet info, mesh/material/beam/snapshot helpers)
   AssetModels.cs            Embedded model & texture loader (SMOD mesh format)
@@ -152,8 +144,8 @@ The script simplifies, normalizes and packs the model into `*.mesh.gz` (`SMOD` f
 
 1. Patch **your own legally owned copy** of *Solar Smash* with LemonLoader (Android port of MelonLoader) — see the official LemonLoader instructions.
 2. Copy `SolarSmashModWeapons.dll` to `/storage/emulated/0/MelonLoader/<your game package>/Mods/` on the phone.
-3. Launch the game and enter planet mode: the **MOD panel** at the top-left and the Chinese-labelled mod icons in every weapon category mean it loaded.
-4. Logs: `/storage/emulated/0/MelonLoader/<your game package>/MelonLoader/Logs/` (`[Completion]`, `[Foil] snapshot ok/failed`, `[4D] snapshot ok/failed` and `[Native] injected ...` help debug the completion screen, foil, 4D slice and native bar injection).
+3. Launch the game and enter planet mode: the **MOD panel** at the top-left and the two extra 「扩展武器」「魔法」 icons in the Spaceships category mean it loaded.
+4. Logs: `/storage/emulated/0/MelonLoader/<your game package>/MelonLoader/Logs/` (`[Completion]`, `[Foil] snapshot ok/failed`, `[4D] snapshot ok/failed`, `[Native] injected ...`, `[Picker] show mode=...` and `[Ui] tab=...` help debug the completion screen, foil, 4D slice, native bar injection and panel tab switching).
 
 ## Version history
 
@@ -163,7 +155,8 @@ See [Releases](../../releases) for each version's notes, listed here in version 
 | --- | --- | --- |
 | [v1.0.0 (first version)](https://github.com/yiayiz/SolarSmashMod/releases/tag/v1.0.0) | First version: co-existing modded Solar Smash 2.7.6 + LemonLoader / MelonLoader + C# mod; 5 new weapons (Super Ice Ray, Devour Whale, Dual-Vector Foil, Trisolaris Droplet, Death Star) and a new category; faster startup and shop dialog fix | Source only / release notes (no APK distributed) |
 | [v1.1.0 (second version)](https://github.com/yiayiz/SolarSmashMod/releases/tag/v1.1.0) | MAGIC category (8 spells); triggers the game's planet completion screen; draggable compact panel; droplet re-aiming; two-dimensional foil; thinner ice ray, new whale model | Source only |
-| [v1.2.0 (third version)](https://github.com/yiayiz/SolarSmashMod/releases/tag/v1.2.0) (latest) | Native weapon bar embedding (39 buttons in 7 categories with icons and Chinese names); Chinese UI; 32 spells; foil / 4D slice fixes; Photoid Spike and 4D Slice; bigger, brighter whale; reworked flash effects | Source only |
+| [v1.2.0 (third version)](https://github.com/yiayiz/SolarSmashMod/releases/tag/v1.2.0) | Native weapon bar embedding (39 buttons in 7 categories with icons and Chinese names); Chinese UI; 32 spells; foil / 4D slice fixes; Photoid Spike and 4D Slice; bigger, brighter whale; reworked flash effects | Source only |
+| [v1.3.0 (fourth version)](https://github.com/yiayiz/SolarSmashMod/releases/tag/v1.3.0) (latest) | Two-level native weapon bar (extra weapons / magic entries after Wildcard / Haywire / Ironclad in Spaceships that open a 7-weapon / 32-spell picker strip); mod panel tabs rebuilt on every switch; distinct projectile shapes, trajectories and effects for the 7 projectile spells; unique destruction patterns for all 32 spells and 7 weapons (jagged cracks, ring pits, crosses, starbursts, spirals, grids, webs, scatter, sweeping bands, bite arcs, …); Dual-Vector Foil keeps its 2D picture until the completion dialog; Devour Whale jaw animation, multi-chunk bite marks and chunks flying into its mouth | Source only |
 
 ## Disclaimer (summary)
 

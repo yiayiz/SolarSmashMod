@@ -111,6 +111,7 @@ public class ModMain : MelonMod
             Runtime.SetWeapon(w);
             if (w == CustomWeapon.Droplet) Ui?.Expand();
             Ui?.Refresh();
+            NativePicker.Refresh();
             if (Ui != null) Ui.SetStatus(Runtime.Status);
             if (!fromNative)
                 LoggerInstance.Msg("Selected mod weapon: " + w);
@@ -128,6 +129,7 @@ public class ModMain : MelonMod
             if (Runtime == null) return;
             Runtime.SetSpell(s);
             Ui?.Refresh();
+            NativePicker.Refresh();
             if (Ui != null) Ui.SetStatus(Runtime.Status);
             if (!fromNative)
                 LoggerInstance.Msg("Selected magic spell: " + s);
@@ -145,6 +147,7 @@ public class ModMain : MelonMod
             if (Runtime == null) return;
             Runtime.CancelAll();
             Ui?.Refresh();
+            NativePicker.Hide();
             if (Ui != null) Ui.SetStatus(Runtime.Status);
             if (!fromNative)
                 LoggerInstance.Msg("Mod weapons OFF.");
@@ -177,6 +180,7 @@ public class ModMain : MelonMod
         _dragging = false;
         try { Runtime?.ResetAll(); } catch { }
         try { NativeBar.Reset(); } catch { }
+        try { NativePicker.Destroy(); } catch { }
     }
 
     private bool IsInGameplay()

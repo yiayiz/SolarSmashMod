@@ -9,6 +9,9 @@ namespace SolarSmashMod;
 
 internal static class NativeBar
 {
+    internal const string IdExpandWeapons = "ModW_Expand";
+    internal const string IdExpandSpells = "ModS_Expand";
+
     private sealed class Injected
     {
         public GameObject Go;
@@ -20,26 +23,12 @@ internal static class NativeBar
         public Vector3 BaseScale;
     }
 
-    private sealed class ContainerInfo
-    {
-        public Transform Container;
-        public GameObject NativeSample;
-        public GridLayoutGroup Grid;
-        public int LastConstraint = -1;
-        public int LastCount = -1;
-        public float TargetY;
-        public float TargetH;
-        public int ItemCount;
-    }
-
     private static bool _injected;
     private static bool _failed;
     private static float _timer;
     private static readonly List<Injected> _items = new List<Injected>();
-    private static readonly List<ContainerInfo> _containers = new List<ContainerInfo>();
     private static readonly List<object> _keep = new List<object>();
-    private static readonly Dictionary<string, WeaponSpawner> _byId = new Dictionary<string, WeaponSpawner>();
-    private static Transform _variantTransform;
+    private static Transform _container;
 
     public static bool IsInjected => _injected;
 
@@ -50,26 +39,22 @@ internal static class NativeBar
         _failed = false;
         _timer = 0f;
         _items.Clear();
-        _containers.Clear();
         _keep.Clear();
-        _byId.Clear();
+        _container = null;
+        NativePicker.Hide();
     }
 
     private static void RemoveInjectedChildren()
     {
         try
         {
-            for (int i = 0; i < _containers.Count; i++)
+            if (_container == null) return;
+            for (int k = _container.childCount - 1; k >= 0; k--)
             {
-                var c = _containers[i];
-                if (c == null || c.Container == null) continue;
-                for (int k = c.Container.childCount - 1; k >= 0; k--)
-                {
-                    var ch = c.Container.GetChild(k);
-                    if (ch == null) continue;
-                    string n = ch.name;
-                    if (n.StartsWith("ModW_") || n.StartsWith("ModS_")) UnityEngine.Object.Destroy(ch.gameObject);
-                }
+                var ch = _container.GetChild(k);
+                if (ch == null) continue;
+                string n = ch.name;
+                if (n == IdExpandWeapons || n == IdExpandSpells) UnityEngine.Object.Destroy(ch.gameObject);
             }
         }
         catch { }
@@ -81,9 +66,9 @@ internal static class NativeBar
         _injected = false;
         _timer = 0f;
         _items.Clear();
-        _containers.Clear();
-        _byId.Clear();
-        _variantTransform = null;
+        _keep.Clear();
+        _container = null;
+        NativePicker.Hide();
     }
 
     public static void LateTick()
@@ -103,14 +88,20 @@ internal static class NativeBar
             _timer = 0f;
             var menu = UIWeaponMenu.instance;
             if (menu == null || menu.weaponCategories == null) return;
-            bool any = false;
+            Transform container = null;
+            bool matched = false;
             for (int i = 0; i < menu.weaponCategories.Count; i++)
             {
                 var c = menu.weaponCategories[i];
-                if (c.container != null && c.container.childCount > 0) { any = true; break; }
+                if (c.container != null && c.container.childCount > 0)
+                {
+                    if (c.weaponCategory == WeaponSpawner.WeaponCategory.Spaceships) { container = c.container; matched = true; break; }
+                    if (container == null) container = c.container;
+                }
             }
-            if (!any) return;
-            Inject(menu);
+            if (container == null) return;
+            if (!matched && container.Find("WildcardSpawner") == null && container.Find("Wildcard") == null && container.name.IndexOf("Spaceships", StringComparison.OrdinalIgnoreCase) < 0) return;
+            Inject(container);
         }
         catch (Exception e)
         {
@@ -119,121 +110,34 @@ internal static class NativeBar
         }
     }
 
-    private static readonly Dictionary<WeaponSpawner.WeaponCategory, CustomWeapon[]> WeaponsByCategory = new Dictionary<WeaponSpawner.WeaponCategory, CustomWeapon[]>
-    {
-        { WeaponSpawner.WeaponCategory.Phenomena, new[] { CustomWeapon.Foil, CustomWeapon.Spike } },
-        { WeaponSpawner.WeaponCategory.Projectiles, new[] { CustomWeapon.Droplet } },
-        { WeaponSpawner.WeaponCategory.Energy, new[] { CustomWeapon.IceRay, CustomWeapon.Slice4D } },
-        { WeaponSpawner.WeaponCategory.Ships, new[] { CustomWeapon.DeathStar } },
-        { WeaponSpawner.WeaponCategory.Monsters, new[] { CustomWeapon.Whale } },
-        { WeaponSpawner.WeaponCategory.Defensive, new CustomWeapon[0] },
-        { WeaponSpawner.WeaponCategory.Spaceships, new CustomWeapon[0] },
-    };
-
-    private static readonly Dictionary<WeaponSpawner.WeaponCategory, MagicSpell[]> SpellsByCategory = new Dictionary<WeaponSpawner.WeaponCategory, MagicSpell[]>
-    {
-        { WeaponSpawner.WeaponCategory.Phenomena, new[] { MagicSpell.MeteorShower, MagicSpell.Fireball, MagicSpell.Inferno, MagicSpell.Armageddon, MagicSpell.Starburst, MagicSpell.Sunray } },
-        { WeaponSpawner.WeaponCategory.Projectiles, new[] { MagicSpell.MagicArrow, MagicSpell.IceBolt, MagicSpell.Pyroblast, MagicSpell.RockBlast } },
-        { WeaponSpawner.WeaponCategory.Energy, new[] { MagicSpell.Lightning, MagicSpell.ChainLightning, MagicSpell.Thunderstorm, MagicSpell.ArcaneExplosion, MagicSpell.MassDistortion } },
-        { WeaponSpawner.WeaponCategory.Ships, new[] { MagicSpell.Smite, MagicSpell.HolyNova, MagicSpell.Consecration, MagicSpell.LavaBurst } },
-        { WeaponSpawner.WeaponCategory.Monsters, new[] { MagicSpell.DragonBreath, MagicSpell.PoisonCloud, MagicSpell.AcidBurst, MagicSpell.DarkFire } },
-        { WeaponSpawner.WeaponCategory.Defensive, new[] { MagicSpell.FrostRing, MagicSpell.FrostNova, MagicSpell.Blizzard, MagicSpell.Implosion } },
-        { WeaponSpawner.WeaponCategory.Spaceships, new[] { MagicSpell.ChaosBolt, MagicSpell.ShadowBolt, MagicSpell.Hellfire, MagicSpell.DeathBlossom, MagicSpell.DeathRipple } },
-    };
-
-    private static void Inject(UIWeaponMenu menu)
+    private static void Inject(Transform container)
     {
         var log = ModMain.Instance?.LoggerInstance;
-        try { _variantTransform = menu.variantTransform; } catch { }
+        WeaponSpawner templateSpawner = null;
+        UIToggleSetWeapon template = null;
+        for (int i = 0; i < container.childCount; i++)
+        {
+            var ch = container.GetChild(i);
+            if (ch == null) continue;
+            var usw = ch.GetComponent<UIToggleSetWeapon>();
+            if (usw == null || usw.spawner == null) continue;
+            var vs = usw.spawner.variants;
+            if (vs != null && vs.Count > 0) continue;
+            try { if (usw.spawner.isPermanentSceneWeapon) continue; } catch { }
+            template = usw;
+            templateSpawner = usw.spawner;
+            break;
+        }
+        if (template == null || templateSpawner == null) return;
+        _container = container;
         int created = 0;
-        for (int ci = 0; ci < menu.weaponCategories.Count; ci++)
-        {
-            var cat = menu.weaponCategories[ci];
-            var container = cat.container;
-            if (container == null) continue;
-            WeaponSpawner templateSpawner = null;
-            UIToggleSetWeapon template = null;
-            for (int i = 0; i < container.childCount; i++)
-            {
-                var ch = container.GetChild(i);
-                if (ch == null) continue;
-                var usw = ch.GetComponent<UIToggleSetWeapon>();
-                if (usw == null || usw.spawner == null) continue;
-                var vs = usw.spawner.variants;
-                if (vs != null && vs.Count > 0) continue;
-                try { if (usw.spawner.isPermanentSceneWeapon) continue; } catch { }
-                template = usw;
-                templateSpawner = usw.spawner;
-                break;
-            }
-            if (template == null || templateSpawner == null)
-            {
-                log?.Msg($"[Native] no template for category {cat.weaponCategory}");
-                continue;
-            }
-            var info = new ContainerInfo { Container = container, NativeSample = template.gameObject, Grid = container.GetComponent<GridLayoutGroup>() };
-            if (info.Grid != null)
-            {
-                info.Grid.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
-                info.Grid.constraintCount = 7;
-                info.Grid.startCorner = GridLayoutGroup.Corner.UpperLeft;
-                info.Grid.startAxis = GridLayoutGroup.Axis.Horizontal;
-                info.Grid.childAlignment = TextAnchor.MiddleCenter;
-                info.LastConstraint = (int)info.Grid.constraint;
-                info.LastCount = info.Grid.constraintCount;
-            }
-            _containers.Add(info);
-            // hide native spacer clones in modified containers
-            for (int i = 0; i < container.childCount; i++)
-            {
-                var ch = container.GetChild(i);
-                if (ch == null) continue;
-                if (ch.name.StartsWith("Spacer")) ch.gameObject.SetActive(false);
-            }
-
-            int before = created;
-            if (WeaponsByCategory.TryGetValue(cat.weaponCategory, out var weapons))
-            {
-                foreach (var w in weapons)
-                    created += SpawnButton(container, template, templateSpawner, cat.weaponCategory, "ModW_" + w, ModUi.WeaponLabel(w), IconGen.ForWeapon(w));
-            }
-            if (SpellsByCategory.TryGetValue(cat.weaponCategory, out var spells))
-            {
-                foreach (var s in spells)
-                    created += SpawnButton(container, template, templateSpawner, cat.weaponCategory, "ModS_" + s, ModUi.SpellLabel(s), IconGen.ForSpell(s));
-            }
-            int total = 0;
-            for (int i = 0; i < container.childCount; i++)
-            {
-                var ch = container.GetChild(i);
-                if (ch == null || ch.name.StartsWith("Spacer")) continue;
-                if (ch.GetComponent<UIToggleSetWeapon>() != null) total++;
-            }
-            int rows = Mathf.Max(1, Mathf.CeilToInt(total / 7f));
-            info.ItemCount = total;
-            info.TargetH = rows * 160f + (rows - 1) * 35f + 24f;
-            info.TargetY = 492f + info.TargetH * 0.5f;
-            ApplyContainerRect(info);
-        }
+        created += SpawnButton(container, template, templateSpawner, IdExpandWeapons, ModUi.ExpandWeaponLabel(), IconGen.ForExpand(false));
+        created += SpawnButton(container, template, templateSpawner, IdExpandSpells, ModUi.ExpandSpellLabel(), IconGen.ForExpand(true));
         _injected = true;
-        log?.Msg($"[Native] injected {created} native weapon buttons into {_containers.Count} categories");
+        log?.Msg($"[Native] injected {created} mod category buttons into {container.name}");
     }
 
-    private static void ApplyContainerRect(ContainerInfo info)
-    {
-        try
-        {
-            if (info == null || info.Container == null) return;
-            var rt = info.Container.GetComponent<RectTransform>();
-            if (rt == null) return;
-            rt.sizeDelta = new Vector2(rt.sizeDelta.x, info.TargetH);
-            var p = rt.anchoredPosition;
-            rt.anchoredPosition = new Vector2(p.x, info.TargetY);
-        }
-        catch { }
-    }
-
-    private static int SpawnButton(Transform container, UIToggleSetWeapon template, WeaponSpawner templateSpawner, WeaponSpawner.WeaponCategory category, string id, string label, Sprite sprite)
+    private static int SpawnButton(Transform container, UIToggleSetWeapon template, WeaponSpawner templateSpawner, string id, string label, Sprite sprite)
     {
         try
         {
@@ -242,9 +146,9 @@ internal static class NativeBar
             sp.WeaponName = id;
             sp.WeaponUIText = label;
             sp.icon = sprite;
-            sp.category = category;
+            sp.category = WeaponSpawner.WeaponCategory.Spaceships;
             sp.status = WeaponSpawner.WeaponStatus.Primary;
-            sp.order = 500;
+            sp.order = 900;
             sp.overrideOrdering = true;
             sp.unlockType = UnlockType.None;
             sp.levelRequired = 0;
@@ -253,7 +157,7 @@ internal static class NativeBar
             sp.purchasable = null;
             sp.purchasableAlternate = null;
             try { sp.variants = new Il2CppSystem.Collections.Generic.List<WeaponSpawner>(); } catch { }
-            _byId[id] = sp;
+            _keep.Add(sp);
 
             var go = UnityEngine.Object.Instantiate(template.gameObject, container, false);
             go.name = id;
@@ -288,22 +192,11 @@ internal static class NativeBar
                 }
             }
             catch { }
-            try
-            {
-                if (usw.weaponName != null)
-                {
-                    StyleName(usw.weaponName, label);
-                }
-            }
-            catch { }
+            try { if (usw.weaponName != null) StyleName(usw.weaponName, label); } catch { }
             try
             {
                 var tg = go.GetComponent<Toggle>();
-                if (tg != null)
-                {
-                    tg.isOn = false;
-                    tg.interactable = true;
-                }
+                if (tg != null) { tg.isOn = false; tg.interactable = true; }
             }
             catch { }
             go.SetActive(template.gameObject.activeSelf);
@@ -332,41 +225,14 @@ internal static class NativeBar
                     return;
                 }
             }
-            for (int i = 0; i < _containers.Count; i++)
-            {
-                var c = _containers[i];
-                if (c.Container == null) continue;
-                if (c.Grid != null)
-                {
-                    if ((int)c.Grid.constraint != (int)GridLayoutGroup.Constraint.FixedColumnCount)
-                        c.Grid.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
-                    if (c.Grid.constraintCount != 7) c.Grid.constraintCount = 7;
-                }
-                var crt = c.Container.GetComponent<RectTransform>();
-                if (crt != null && (Mathf.Abs(crt.sizeDelta.y - c.TargetH) > 1f || Mathf.Abs(crt.anchoredPosition.y - c.TargetY) > 1f))
-                    ApplyContainerRect(c);
-                for (int k = 0; k < c.Container.childCount; k++)
-                {
-                    var ch = c.Container.GetChild(k);
-                    if (ch != null && ch.name.StartsWith("Spacer") && ch.gameObject.activeSelf)
-                        ch.gameObject.SetActive(false);
-                }
-            }
-            try
-            {
-                if (_variantTransform != null)
-                {
-                    var vrt = _variantTransform.GetComponent<RectTransform>();
-                    if (vrt != null && Mathf.Abs(vrt.anchoredPosition.y - 900f) > 1f)
-                        vrt.anchoredPosition = new Vector2(vrt.anchoredPosition.x, 900f);
-                }
-            }
-            catch { }
+            if (_container == null) { RequestReinject(); return; }
+            bool categoryVisible = false;
             for (int i = 0; i < _items.Count; i++)
             {
                 var it = _items[i];
-                if (it.Go == null) continue;
-                bool show = it.NativeSample != null && it.NativeSample.activeSelf;
+                if (it == null || it.Go == null) continue;
+                bool show = it.NativeSample != null && it.NativeSample.activeInHierarchy;
+                if (show) categoryVisible = true;
                 if (it.Go.activeSelf != show) it.Go.SetActive(show);
                 if (show && (it.Go.transform.localScale - it.BaseScale).sqrMagnitude > 1e-4f)
                     it.Go.transform.localScale = it.BaseScale;
@@ -383,6 +249,7 @@ internal static class NativeBar
                 }
                 catch { }
             }
+            if (!categoryVisible && NativePicker.IsVisible) NativePicker.Hide();
         }
         catch { }
     }
@@ -414,6 +281,16 @@ internal static class NativeBar
         {
             if (sp == null) return false;
             string n = sp.WeaponName ?? "";
+            if (n == IdExpandWeapons)
+            {
+                if (selected) NativePicker.Toggle(1);
+                return true;
+            }
+            if (n == IdExpandSpells)
+            {
+                if (selected) NativePicker.Toggle(2);
+                return true;
+            }
             if (!n.StartsWith("ModW_") && !n.StartsWith("ModS_")) return false;
             if (!selected) return true;
             if (n.StartsWith("ModW_"))

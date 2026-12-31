@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace SolarSmashMod;
@@ -19,6 +20,18 @@ internal static class IconGen
         Flame = 9,
         Star = 10,
         Orb = 11,
+        Grid = 12,
+        Magic = 13,
+    }
+
+    private static readonly Dictionary<string, Sprite> _cache = new Dictionary<string, Sprite>();
+
+    private static Sprite Cached(string key, Func<Sprite> build)
+    {
+        if (_cache.TryGetValue(key, out var sp) && sp != null) return sp;
+        var made = build();
+        if (made != null) _cache[key] = made;
+        return made;
     }
 
     private static Sprite Make(Color bgA, Color bgB, Color fg, Glyph glyph)
@@ -143,6 +156,23 @@ internal static class IconGen
                 bool core = r < 0.22f;
                 return (spikeH || spikeV || core) ? 1f : 0f;
             }
+            case Glyph.Grid:
+            {
+                float ax = Mathf.Abs(u), ay = Mathf.Abs(v);
+                bool q = ax > 0.16f && ax < 0.58f && ay > 0.16f && ay < 0.58f;
+                return q ? 1f : 0f;
+            }
+            case Glyph.Magic:
+            {
+                float r = Mathf.Sqrt(u * u + v * v);
+                float ang = Mathf.Atan2(v, u);
+                float star = 0.22f + 0.42f * Mathf.Pow(Mathf.Abs(Mathf.Cos(ang * 2f)), 2.2f);
+                if (r < star) return 1f;
+                bool d1 = Mathf.Sqrt((u - 0.62f) * (u - 0.62f) + (v - 0.58f) * (v - 0.58f)) < 0.09f;
+                bool d2 = Mathf.Sqrt((u + 0.6f) * (u + 0.6f) + (v + 0.56f) * (v + 0.56f)) < 0.07f;
+                bool d3 = Mathf.Sqrt((u - 0.56f) * (u - 0.56f) + (v + 0.62f) * (v + 0.62f)) < 0.06f;
+                return (d1 || d2 || d3) ? 1f : 0f;
+            }
             default:
             {
                 float r = Mathf.Sqrt(u * u + v * v);
@@ -189,7 +219,58 @@ internal static class IconGen
         return tex;
     }
 
+    public static Sprite ForExpand(bool magic)
+    {
+        return Cached(magic ? "expand_magic" : "expand_weapon", () =>
+        {
+            if (magic)
+                return Make(C(0.72f, 0.5f, 1f), C(0.24f, 0.08f, 0.45f), C(1f, 0.95f, 0.8f), Glyph.Magic);
+            return Make(C(0.45f, 0.72f, 1f), C(0.08f, 0.2f, 0.42f), C(0.95f, 0.98f, 1f), Glyph.Grid);
+        });
+    }
+
+    private static Sprite _frameIdle;
+    private static Sprite _frameSel;
+
+    public static Sprite Frame(bool selected)
+    {
+        if (selected && _frameSel != null) return _frameSel;
+        if (!selected && _frameIdle != null) return _frameIdle;
+        const int N = 64;
+        var tex = new Texture2D(N, N, TextureFormat.RGBA32, false);
+        var px = new Color[N * N];
+        Color border = selected ? new Color(1f, 0.86f, 0.25f, 1f) : new Color(0.55f, 0.7f, 0.82f, 1f);
+        Color fill = selected ? new Color(0.22f, 0.26f, 0.36f, 0.97f) : new Color(0.09f, 0.12f, 0.2f, 0.95f);
+        for (int y = 0; y < N; y++)
+        {
+            for (int x = 0; x < N; x++)
+            {
+                float u = (x + 0.5f) / N * 2f - 1f;
+                float v = (y + 0.5f) / N * 2f - 1f;
+                float d = Mathf.Max(Mathf.Abs(u), Mathf.Abs(v));
+                float alpha = Mathf.Clamp01((0.94f - d) / 0.04f);
+                if (alpha <= 0.001f) { px[y * N + x] = new Color(0f, 0f, 0f, 0f); continue; }
+                float b = Mathf.Clamp01((d - 0.78f) / 0.05f);
+                Color c = Color.Lerp(fill, border, b);
+                c.a *= alpha;
+                px[y * N + x] = c;
+            }
+        }
+        tex.SetPixels(px);
+        tex.Apply();
+        try { tex.filterMode = FilterMode.Bilinear; } catch { }
+        try { tex.wrapMode = TextureWrapMode.Clamp; } catch { }
+        var sp = Sprite.Create(tex, new Rect(0f, 0f, N, N), new Vector2(0.5f, 0.5f), 100f);
+        if (selected) _frameSel = sp; else _frameIdle = sp;
+        return sp;
+    }
+
     public static Sprite ForWeapon(CustomWeapon w)
+    {
+        return Cached("w_" + (int)w, () => BuildWeapon(w));
+    }
+
+    private static Sprite BuildWeapon(CustomWeapon w)
     {
         switch (w)
         {
@@ -205,6 +286,11 @@ internal static class IconGen
     }
 
     public static Sprite ForSpell(MagicSpell s)
+    {
+        return Cached("s_" + (int)s, () => BuildSpell(s));
+    }
+
+    private static Sprite BuildSpell(MagicSpell s)
     {
         switch (s)
         {

@@ -13,15 +13,15 @@ internal sealed class ModUi
     private static readonly Color HeaderBg = new Color(0.08f, 0.13f, 0.22f, 0.97f);
     private static readonly Color BtnNormal = new Color(0.12f, 0.17f, 0.28f, 0.96f);
     private static readonly Color BtnSelected = new Color(0.15f, 0.40f, 0.72f, 1f);
-    private static readonly Color TabIdle = new Color(0.10f, 0.14f, 0.24f, 0.96f);
+    private static readonly Color TabIdle = new Color(0.16f, 0.23f, 0.38f, 0.98f);
     private static readonly Color SmallBtn = new Color(0.18f, 0.25f, 0.38f, 0.98f);
     private static readonly Color TextMain = new Color(0.92f, 0.96f, 1f, 1f);
     private static readonly Color TextDim = new Color(0.62f, 0.72f, 0.86f, 1f);
 
     private const float PanelWidth = 500f;
     private const float HeaderH = 48f;
-    private const float TabsH = 40f;
-    private const float ContentTop = 94f;
+    private const float TabsH = 46f;
+    private const float ContentTop = 100f;
     private const float StatusH = 62f;
     private const float WeaponPageH = 350f;
     private const float MagicPageH = 738f;
@@ -216,6 +216,10 @@ internal sealed class ModUi
     internal static Il2CppTMPro.TMP_FontAsset CjkFont;
     internal static bool CjkOk;
 
+    public static string ExpandWeaponLabel() => CjkOk ? "扩展武器" : "EXTRAS";
+
+    public static string ExpandSpellLabel() => CjkOk ? "魔法" : "MAGIC";
+
     public static string WeaponLabel(CustomWeapon w)
     {
         for (int i = 0; i < WeaponOrder.Length; i++)
@@ -281,58 +285,10 @@ internal sealed class ModUi
             var mb = CreateButton(tabMagicRt, TabIdle, _cjkOk ? "魔法 MAGIC" : "MAGIC", 20f, () => SetTab(1), true);
             _tabMagicImg = mb != null ? mb.GetComponent<Image>() : null;
 
-            _weaponPage = CreateRect("WeaponPage", _panel, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), Vector2.zero, new Vector2(0f, 0f));
+            _weaponPage = CreateRect("WeaponPage", _panel, new Vector2(0f, 0f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), Vector2.zero, Vector2.zero);
             SetOffsets(_weaponPage, 0f, 0f, 0f, ContentTop);
-            _magicPage = CreateRect("MagicPage", _panel, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), Vector2.zero, new Vector2(0f, 0f));
+            _magicPage = CreateRect("MagicPage", _panel, new Vector2(0f, 0f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), Vector2.zero, Vector2.zero);
             SetOffsets(_magicPage, 0f, 0f, 0f, ContentTop);
-
-            for (int i = 0; i < WeaponOrder.Length; i++)
-            {
-                int col = i % 2;
-                int row = i / 2;
-                var w = WeaponOrder[i];
-                var rtBtn = CreateRect("Weapon_" + w, _weaponPage, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
-                    new Vector2(col == 0 ? Col0 : Col1, -row * (BtnH + BtnGap)), new Vector2(BtnW, BtnH));
-                var idx = i;
-                var label = _cjkOk ? WeaponLabelsZh[i] : WeaponLabelsEn[i];
-                var btn = CreateButton(rtBtn, BtnNormal, label, _cjkOk ? 24f : 21f, () => ModMain.Instance?.SelectWeapon(WeaponOrder[idx]));
-                _weaponImgs[i] = btn != null ? btn.GetComponent<Image>() : null;
-            }
-
-            float cfgTop = 4 * BtnH + 3 * BtnGap + 8f;
-            _dropCfg = CreateRect("DropletCfg", _weaponPage, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(Col0, -cfgTop), new Vector2(484f, 104f));
-            var cfgBg = _dropCfg.gameObject.AddComponent<Image>();
-            cfgBg.color = new Color(0.07f, 0.10f, 0.18f, 0.94f);
-            cfgBg.raycastTarget = true;
-
-            CreateText(_dropCfg, "CountLabel", _cjkOk ? "撞击次数" : "HITS", 22f, TextMain, Il2CppTMPro.TextAlignmentOptions.MidlineLeft, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(14f, -4f), new Vector2(84f, 44f));
-            _dropCountText = CreateText(_dropCfg, "CountValue", "20", 26f, new Color(0.65f, 0.95f, 1f, 1f), Il2CppTMPro.TextAlignmentOptions.Midline, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(100f, -4f), new Vector2(64f, 44f));
-            var cMinus = CreateRect("CountMinus", _dropCfg, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(170f, -4f), new Vector2(64f, 44f));
-            CreateButton(cMinus, SmallBtn, "-", 28f, () => AdjustDropletCount(-1), true);
-            var cPlus = CreateRect("CountPlus", _dropCfg, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(240f, -4f), new Vector2(64f, 44f));
-            CreateButton(cPlus, SmallBtn, "+", 28f, () => AdjustDropletCount(1), true);
-            CreateText(_dropCfg, "CountHint", "1 - 100", 19f, TextDim, Il2CppTMPro.TextAlignmentOptions.MidlineLeft, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(322f, -4f), new Vector2(140f, 44f));
-
-            CreateText(_dropCfg, "SpeedLabel", _cjkOk ? "速度" : "SPEED", 22f, TextMain, Il2CppTMPro.TextAlignmentOptions.MidlineLeft, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(14f, -54f), new Vector2(84f, 44f));
-            _dropSpeedText = CreateText(_dropCfg, "SpeedValue", "x1.0", 26f, new Color(0.65f, 0.95f, 1f, 1f), Il2CppTMPro.TextAlignmentOptions.Midline, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(100f, -54f), new Vector2(70f, 44f));
-            var sMinus = CreateRect("SpeedMinus", _dropCfg, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(170f, -54f), new Vector2(64f, 44f));
-            CreateButton(sMinus, SmallBtn, "-", 28f, () => AdjustDropletSpeed(-1), true);
-            var sPlus = CreateRect("SpeedPlus", _dropCfg, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(240f, -54f), new Vector2(64f, 44f));
-            CreateButton(sPlus, SmallBtn, "+", 28f, () => AdjustDropletSpeed(1), true);
-            CreateText(_dropCfg, "SpeedHint", "0.25 - 3.0x", 19f, TextDim, Il2CppTMPro.TextAlignmentOptions.MidlineLeft, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(322f, -54f), new Vector2(150f, 44f));
-
-            for (int i = 0; i < MagicOrder.Length; i++)
-            {
-                int col = i % 2;
-                int row = i / 2;
-                var s = MagicOrder[i];
-                var rtBtn = CreateRect("Spell_" + s, _magicPage, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
-                    new Vector2(col == 0 ? Col0 : Col1, -row * (SpellBtnH + SpellBtnGap)), new Vector2(BtnW, SpellBtnH));
-                var idx = i;
-                var label = _cjkOk ? SpellLabelsZh[i] : SpellLabelsEn[i];
-                var btn = CreateButton(rtBtn, BtnNormal, label, _cjkOk ? 21f : 17f, () => ModMain.Instance?.SelectSpell(MagicOrder[idx]));
-                _magicImgs[i] = btn != null ? btn.GetComponent<Image>() : null;
-            }
 
             _statusText = CreateText(_panel, "Status", "", 21f, new Color(0.85f, 0.92f, 1f, 1f), Il2CppTMPro.TextAlignmentOptions.TopLeft, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0f, 0f), new Vector2(14f, 8f), new Vector2(-28f, 54f));
 
@@ -341,6 +297,7 @@ internal sealed class ModUi
             if (_collapseLabel != null) _collapseLabel.text = _cjkOk ? "展开" : "SHOW";
             SetTab(0);
             Refresh();
+            ModMain.Instance?.LoggerInstance.Msg($"[Ui] built weapons={WeaponOrder.Length} spells={MagicOrder.Length} cjk={_cjkOk}");
         }
         catch (Exception e)
         {
@@ -349,7 +306,86 @@ internal sealed class ModUi
         }
     }
 
-    private void EnsureEventSystem()
+    private static void ClearChildren(RectTransform rt)
+    {
+        if (rt == null) return;
+        try
+        {
+            for (int k = rt.childCount - 1; k >= 0; k--)
+            {
+                var ch = rt.GetChild(k);
+                if (ch == null) continue;
+                try { ch.gameObject.SetActive(false); } catch { }
+                UnityEngine.Object.Destroy(ch.gameObject);
+            }
+        }
+        catch { }
+    }
+
+    private void BuildWeaponPage()
+    {
+        ClearChildren(_weaponPage);
+        for (int i = 0; i < _weaponImgs.Length; i++) _weaponImgs[i] = null;
+        _dropCfg = null;
+        _dropCountText = null;
+        _dropSpeedText = null;
+        if (_weaponPage == null) return;
+        for (int i = 0; i < WeaponOrder.Length; i++)
+        {
+            int col = i % 2;
+            int row = i / 2;
+            var w = WeaponOrder[i];
+            var rtBtn = CreateRect("Weapon_" + w, _weaponPage, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
+                new Vector2(col == 0 ? Col0 : Col1, -row * (BtnH + BtnGap)), new Vector2(BtnW, BtnH));
+            var idx = i;
+            var label = _cjkOk ? WeaponLabelsZh[i] : WeaponLabelsEn[i];
+            var btn = CreateButton(rtBtn, BtnNormal, label, _cjkOk ? 24f : 21f, () => ModMain.Instance?.SelectWeapon(WeaponOrder[idx]));
+            if (i < _weaponImgs.Length) _weaponImgs[i] = btn != null ? btn.GetComponent<Image>() : null;
+        }
+
+        float cfgTop = 4 * BtnH + 3 * BtnGap + 8f;
+        _dropCfg = CreateRect("DropletCfg", _weaponPage, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(Col0, -cfgTop), new Vector2(484f, 104f));
+        var cfgBg = _dropCfg.gameObject.AddComponent<Image>();
+        cfgBg.color = new Color(0.07f, 0.10f, 0.18f, 0.94f);
+        cfgBg.raycastTarget = true;
+
+        CreateText(_dropCfg, "CountLabel", _cjkOk ? "撞击次数" : "HITS", 22f, TextMain, Il2CppTMPro.TextAlignmentOptions.MidlineLeft, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(14f, -4f), new Vector2(84f, 44f));
+        _dropCountText = CreateText(_dropCfg, "CountValue", "20", 26f, new Color(0.65f, 0.95f, 1f, 1f), Il2CppTMPro.TextAlignmentOptions.Midline, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(100f, -4f), new Vector2(64f, 44f));
+        var cMinus = CreateRect("CountMinus", _dropCfg, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(170f, -4f), new Vector2(64f, 44f));
+        CreateButton(cMinus, SmallBtn, "-", 28f, () => AdjustDropletCount(-1), true);
+        var cPlus = CreateRect("CountPlus", _dropCfg, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(240f, -4f), new Vector2(64f, 44f));
+        CreateButton(cPlus, SmallBtn, "+", 28f, () => AdjustDropletCount(1), true);
+        CreateText(_dropCfg, "CountHint", "1 - 100", 19f, TextDim, Il2CppTMPro.TextAlignmentOptions.MidlineLeft, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(322f, -4f), new Vector2(140f, 44f));
+
+        CreateText(_dropCfg, "SpeedLabel", _cjkOk ? "速度" : "SPEED", 22f, TextMain, Il2CppTMPro.TextAlignmentOptions.MidlineLeft, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(14f, -54f), new Vector2(84f, 44f));
+        _dropSpeedText = CreateText(_dropCfg, "SpeedValue", "x1.0", 26f, new Color(0.65f, 0.95f, 1f, 1f), Il2CppTMPro.TextAlignmentOptions.Midline, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(100f, -54f), new Vector2(70f, 44f));
+        var sMinus = CreateRect("SpeedMinus", _dropCfg, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(170f, -54f), new Vector2(64f, 44f));
+        CreateButton(sMinus, SmallBtn, "-", 28f, () => AdjustDropletSpeed(-1), true);
+        var sPlus = CreateRect("SpeedPlus", _dropCfg, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(240f, -54f), new Vector2(64f, 44f));
+        CreateButton(sPlus, SmallBtn, "+", 28f, () => AdjustDropletSpeed(1), true);
+        CreateText(_dropCfg, "SpeedHint", "0.25 - 3.0x", 19f, TextDim, Il2CppTMPro.TextAlignmentOptions.MidlineLeft, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(322f, -54f), new Vector2(150f, 44f));
+    }
+
+    private void BuildMagicPage()
+    {
+        ClearChildren(_magicPage);
+        for (int i = 0; i < _magicImgs.Length; i++) _magicImgs[i] = null;
+        if (_magicPage == null) return;
+        for (int i = 0; i < MagicOrder.Length; i++)
+        {
+            int col = i % 2;
+            int row = i / 2;
+            var s = MagicOrder[i];
+            var rtBtn = CreateRect("Spell_" + s, _magicPage, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
+                new Vector2(col == 0 ? Col0 : Col1, -row * (SpellBtnH + SpellBtnGap)), new Vector2(BtnW, SpellBtnH));
+            var idx = i;
+            var label = _cjkOk ? SpellLabelsZh[i] : SpellLabelsEn[i];
+            var btn = CreateButton(rtBtn, BtnNormal, label, _cjkOk ? 21f : 17f, () => ModMain.Instance?.SelectSpell(MagicOrder[idx]));
+            if (i < _magicImgs.Length) _magicImgs[i] = btn != null ? btn.GetComponent<Image>() : null;
+        }
+    }
+
+    internal static void EnsureEventSystem()
     {
         try
         {
@@ -379,6 +415,7 @@ internal sealed class ModUi
         try
         {
             _tab = tab;
+            if (tab == 0) BuildWeaponPage(); else BuildMagicPage();
             if (_weaponPage != null) _weaponPage.gameObject.SetActive(!_collapsed && tab == 0);
             if (_magicPage != null) _magicPage.gameObject.SetActive(!_collapsed && tab == 1);
             if (_tabWeaponImg != null) _tabWeaponImg.color = tab == 0 ? BtnSelected : TabIdle;
@@ -387,6 +424,7 @@ internal sealed class ModUi
             if (_tabMagicRt != null) _tabMagicRt.gameObject.SetActive(!_collapsed);
             ApplyPanelHeight();
             Refresh();
+            try { ModMain.Instance?.LoggerInstance.Msg($"[Ui] tab={tab} collapsed={_collapsed} weapons={WeaponOrder.Length} spells={MagicOrder.Length} panelH={(int)_panel.sizeDelta.y}"); } catch { }
         }
         catch { }
     }
@@ -528,10 +566,8 @@ internal sealed class ModUi
         try
         {
             _collapsed = !_collapsed;
-            if (_weaponPage != null) _weaponPage.gameObject.SetActive(!_collapsed && _tab == 0);
-            if (_magicPage != null) _magicPage.gameObject.SetActive(!_collapsed && _tab == 1);
-            ApplyPanelHeight();
             if (_collapseLabel != null) _collapseLabel.text = _collapsed ? (_cjkOk ? "展开" : "SHOW") : (_cjkOk ? "收起" : "HIDE");
+            SetTab(_tab);
         }
         catch { }
     }
