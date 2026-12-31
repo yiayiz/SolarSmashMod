@@ -155,6 +155,16 @@ The script simplifies, normalizes and packs the model into `*.mesh.gz` (`SMOD` f
 3. Launch the game and enter planet mode: the **MOD panel** at the top-left and the Chinese-labelled mod icons in every weapon category mean it loaded.
 4. Logs: `/storage/emulated/0/MelonLoader/<your game package>/MelonLoader/Logs/` (`[Completion]`, `[Foil] snapshot ok/failed`, `[4D] snapshot ok/failed` and `[Native] injected ...` help debug the completion screen, foil, 4D slice and native bar injection).
 
+## Version history
+
+See [Releases](../../releases) for each version's notes, listed here in version order (oldest first):
+
+| Version | Highlights | Download |
+| --- | --- | --- |
+| [v1.0.0 (first version)](https://github.com/yiayiz/SolarSmashMod/releases/tag/v1.0.0) | First version: co-existing modded Solar Smash 2.7.6 + LemonLoader / MelonLoader + C# mod; 5 new weapons (Super Ice Ray, Devour Whale, Dual-Vector Foil, Trisolaris Droplet, Death Star) and a new category; faster startup and shop dialog fix | Source only / release notes (no APK distributed) |
+| [v1.1.0 (second version)](https://github.com/yiayiz/SolarSmashMod/releases/tag/v1.1.0) | MAGIC category (8 spells); triggers the game's planet completion screen; draggable compact panel; droplet re-aiming; two-dimensional foil; thinner ice ray, new whale model | Source only |
+| [v1.2.0 (third version)](https://github.com/yiayiz/SolarSmashMod/releases/tag/v1.2.0) (latest) | Native weapon bar embedding (39 buttons in 7 categories with icons and Chinese names); Chinese UI; 32 spells; foil / 4D slice fixes; Photoid Spike and 4D Slice; bigger, brighter whale; reworked flash effects | Source only |
+
 ## Disclaimer (summary)
 
 - This is an **unofficial fan project**, not affiliated with, endorsed by, or authorized by Paradyme Games.

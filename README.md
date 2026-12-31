@@ -156,6 +156,16 @@ python tools/glb2modmesh.py <输出目录> <whale.glb> [deathstar.glb]
 3. 启动游戏并进入星球模式：左上角出现 **MOD 菜单** 面板、武器栏各分类出现带中文名的 Mod 图标即加载成功。
 4. 日志位置：`/storage/emulated/0/MelonLoader/<你的游戏包名>/MelonLoader/Logs/`（其中 `[Completion]`、`[Foil] snapshot ok/failed`、`[4D] snapshot ok/failed`、`[Native] injected ...` 可用于排查结算画面、二向箔、四维切割与原生武器栏注入）。
 
+## 版本历史
+
+每个版本的说明见 [Releases](../../releases)，下面按版本顺序（从旧到新）列出：
+
+| 版本 | 主要更新 | 下载 |
+| --- | --- | --- |
+| [v1.0.0（第一版）](https://github.com/yiayiz/SolarSmashMod/releases/tag/v1.0.0) | 首个版本：Solar Smash 2.7.6 可共存改版 + LemonLoader / MelonLoader + C# Mod；5 个新武器（超级冰射线、吞噬鲸鱼、二向箔、三体水滴、死星）与新分类；启动加速、商店弹窗修复 | 仅源码 / 版本记录（不分发 APK） |
+| [v1.1.0（第二版）](https://github.com/yiayiz/SolarSmashMod/releases/tag/v1.1.0) | MAGIC 魔法分类（8 个法术）；星球毁灭后触发游戏结算画面；可拖动紧凑面板；水滴变轨；二向箔二维化；更细的冰射线、新鲸鱼模型 | 仅源码 |
+| [v1.2.0（第三版）](https://github.com/yiayiz/SolarSmashMod/releases/tag/v1.2.0)（最新） | 原生武器栏嵌入（7 个分类共 39 个按钮，带图标和中文名）；中文界面；32 个魔法；二向箔 / 4D 切割修复；光粒钉、4D 切割；鲸鱼放大调亮；闪光特效重做 | 仅源码 |
+
 ## 免责声明（摘要）
 
 - 本项目是**非官方粉丝作品**，与《Solar Smash》的开发商 Paradyme Games 没有任何关联，也未获其认可或授权。
