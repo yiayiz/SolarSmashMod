@@ -7,7 +7,7 @@ using UnityEngine.UI;
 using Il2CppParadyme.PlanetSmash.Controllers;
 using Il2CppParadyme.Tween;
 
-[assembly: MelonInfo(typeof(SolarSmashMod.ModMain), "Solar Smash Mod: New Weapons", "1.2.0", "Stuart")]
+[assembly: MelonInfo(typeof(SolarSmashMod.ModMain), "Solar Smash Mod: New Weapons", "1.3.0", "Stuart")]
 [assembly: MelonGame]
 
 namespace SolarSmashMod;
