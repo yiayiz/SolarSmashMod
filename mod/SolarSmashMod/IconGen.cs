@@ -326,6 +326,22 @@ internal static class IconGen
             case MagicSpell.Sunray: return Make(C(1f, 0.92f, 0.55f), C(0.45f, 0.3f, 0.05f), C(1f, 1f, 0.9f), Glyph.Beam);
             case MagicSpell.DeathBlossom: return Make(C(0.85f, 0.12f, 0.18f), C(0.25f, 0.02f, 0.05f), C(1f, 0.5f, 0.45f), Glyph.Burst);
             case MagicSpell.MassDistortion: return Make(C(0.45f, 0.2f, 0.85f), C(0.05f, 0.01f, 0.14f), C(0.8f, 0.55f, 1f), Glyph.Ring);
+            case MagicSpell.FrozenOrb: return Make(C(0.55f, 0.85f, 1f), C(0.06f, 0.2f, 0.42f), C(0.9f, 0.98f, 1f), Glyph.Snow);
+            case MagicSpell.Nova: return Make(C(0.62f, 0.82f, 1f), C(0.08f, 0.12f, 0.4f), C(0.95f, 0.98f, 1f), Glyph.Burst);
+            case MagicSpell.FireWall: return Make(C(1f, 0.48f, 0.12f), C(0.35f, 0.06f, 0.02f), C(1f, 0.82f, 0.4f), Glyph.Grid);
+            case MagicSpell.ChargedBolt: return Make(C(0.75f, 0.88f, 1f), C(0.1f, 0.14f, 0.45f), C(1f, 0.98f, 0.8f), Glyph.Star);
+            case MagicSpell.GlacialSpike: return Make(C(0.62f, 0.92f, 1f), C(0.06f, 0.24f, 0.45f), C(0.95f, 1f, 1f), Glyph.Spike);
+            case MagicSpell.PoisonNova: return Make(C(0.45f, 0.95f, 0.35f), C(0.06f, 0.28f, 0.06f), C(0.82f, 1f, 0.6f), Glyph.Ring);
+            case MagicSpell.BoneSpear: return Make(C(0.86f, 0.83f, 0.72f), C(0.24f, 0.22f, 0.18f), C(1f, 0.98f, 0.9f), Glyph.Spike);
+            case MagicSpell.BlessedHammer: return Make(C(1f, 0.9f, 0.5f), C(0.42f, 0.3f, 0.06f), C(1f, 1f, 0.85f), Glyph.Orb);
+            case MagicSpell.FistOfHeavens: return Make(C(1f, 0.95f, 0.62f), C(0.4f, 0.3f, 0.06f), C(1f, 1f, 0.9f), Glyph.Beam);
+            case MagicSpell.Volcano: return Make(C(1f, 0.35f, 0.1f), C(0.22f, 0.06f, 0.03f), C(1f, 0.78f, 0.32f), Glyph.Flame);
+            case MagicSpell.Tornado: return Make(C(0.82f, 0.9f, 1f), C(0.22f, 0.28f, 0.42f), C(0.96f, 0.98f, 1f), Glyph.Ring);
+            case MagicSpell.ArcaneTorrent: return Make(C(0.78f, 0.45f, 1f), C(0.22f, 0.05f, 0.42f), C(1f, 0.86f, 1f), Glyph.Drop);
+            case MagicSpell.BlackHole: return Make(C(0.35f, 0.12f, 0.6f), C(0.02f, 0f, 0.06f), C(0.85f, 0.6f, 1f), Glyph.Orb);
+            case MagicSpell.HeavensFury: return Make(C(1f, 0.9f, 0.45f), C(0.42f, 0.28f, 0.04f), C(1f, 1f, 0.85f), Glyph.Star);
+            case MagicSpell.BallLightning: return Make(C(0.65f, 0.88f, 1f), C(0.08f, 0.18f, 0.48f), C(1f, 1f, 0.9f), Glyph.Orb);
+            case MagicSpell.BoneStorm: return Make(C(0.88f, 0.85f, 0.75f), C(0.22f, 0.2f, 0.16f), C(1f, 0.98f, 0.9f), Glyph.Cube);
             default: return Make(C(0.6f, 0.6f, 0.8f), C(0.2f, 0.2f, 0.35f), C(0.95f, 0.95f, 1f), Glyph.Orb);
         }
     }

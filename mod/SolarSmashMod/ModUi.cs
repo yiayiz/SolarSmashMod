@@ -24,7 +24,7 @@ internal sealed class ModUi
     private const float ContentTop = 100f;
     private const float StatusH = 62f;
     private const float WeaponPageH = 350f;
-    private const float MagicPageH = 738f;
+    private const float MagicPageH = 604f;
     private const float BtnW = 239f;
     private const float BtnH = 54f;
     private const float BtnGap = 6f;
@@ -56,7 +56,7 @@ internal sealed class ModUi
     private Il2CppTMPro.TextMeshProUGUI _titleText;
 
     private readonly Image[] _weaponImgs = new Image[7];
-    private readonly Image[] _magicImgs = new Image[32];
+    private readonly Image[] _magicImgs = new Image[MagicPerPage];
 
     private WeaponRuntime _rt;
     private Il2CppTMPro.TMP_FontAsset _font;
@@ -139,6 +139,22 @@ internal sealed class ModUi
         "Sunray",
         "Death Blossom",
         "Mass Distortion",
+        "Frozen Orb",
+        "Nova",
+        "Fire Wall",
+        "Charged Bolt",
+        "Glacial Spike",
+        "Poison Nova",
+        "Bone Spear",
+        "Blessed Hammer",
+        "Fist of the Heavens",
+        "Volcano",
+        "Tornado",
+        "Arcane Torrent",
+        "Black Hole",
+        "Heaven's Fury",
+        "Ball Lightning",
+        "Bone Storm",
     };
 
     internal static readonly string[] SpellLabelsZh =
@@ -175,6 +191,22 @@ internal sealed class ModUi
         "日光射线",
         "死亡之花",
         "质量扭曲",
+        "冰封球",
+        "新星",
+        "火墙",
+        "充能弹",
+        "冰尖柱",
+        "剧毒新星",
+        "骨矛",
+        "祝福之锤",
+        "天堂之拳",
+        "火山",
+        "龙卷风",
+        "奥术洪流",
+        "黑洞",
+        "天堂之怒",
+        "球状闪电",
+        "骨风暴",
     };
 
     internal static readonly MagicSpell[] MagicOrder =
@@ -211,7 +243,43 @@ internal sealed class ModUi
         MagicSpell.Sunray,
         MagicSpell.DeathBlossom,
         MagicSpell.MassDistortion,
+        MagicSpell.FrozenOrb,
+        MagicSpell.Nova,
+        MagicSpell.FireWall,
+        MagicSpell.ChargedBolt,
+        MagicSpell.GlacialSpike,
+        MagicSpell.PoisonNova,
+        MagicSpell.BoneSpear,
+        MagicSpell.BlessedHammer,
+        MagicSpell.FistOfHeavens,
+        MagicSpell.Volcano,
+        MagicSpell.Tornado,
+        MagicSpell.ArcaneTorrent,
+        MagicSpell.BlackHole,
+        MagicSpell.HeavensFury,
+        MagicSpell.BallLightning,
+        MagicSpell.BoneStorm,
     };
+
+    internal const int MagicPerPage = 24;
+    internal static int SpellPage;
+
+    internal static int SpellPageCount => Mathf.Max(1, (MagicOrder.Length + MagicPerPage - 1) / MagicPerPage);
+
+    internal static void SetSpellPage(int page)
+    {
+        try
+        {
+            int n = SpellPageCount;
+            page = Mathf.Clamp(page, 0, n - 1);
+            if (page == SpellPage) return;
+            SpellPage = page;
+            try { ModMain.Ui?.OnSpellPageChanged(); } catch { }
+            try { NativePicker.OnPageChanged(); } catch { }
+            try { ModMain.Instance?.LoggerInstance.Msg($"[Ui] spellPage={SpellPage + 1}/{n}"); } catch { }
+        }
+        catch { }
+    }
 
     internal static Il2CppTMPro.TMP_FontAsset CjkFont;
     internal static bool CjkOk;
@@ -371,18 +439,43 @@ internal sealed class ModUi
         ClearChildren(_magicPage);
         for (int i = 0; i < _magicImgs.Length; i++) _magicImgs[i] = null;
         if (_magicPage == null) return;
-        for (int i = 0; i < MagicOrder.Length; i++)
+        int pages = SpellPageCount;
+        if (SpellPage >= pages) SpellPage = pages - 1;
+        if (SpellPage < 0) SpellPage = 0;
+        int start = SpellPage * MagicPerPage;
+        int end = Mathf.Min(MagicOrder.Length, start + MagicPerPage);
+        for (int i = start; i < end; i++)
         {
-            int col = i % 2;
-            int row = i / 2;
+            int idx = i - start;
+            int col = idx % 2;
+            int row = idx / 2;
             var s = MagicOrder[i];
             var rtBtn = CreateRect("Spell_" + s, _magicPage, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
                 new Vector2(col == 0 ? Col0 : Col1, -row * (SpellBtnH + SpellBtnGap)), new Vector2(BtnW, SpellBtnH));
-            var idx = i;
+            var gi = i;
             var label = _cjkOk ? SpellLabelsZh[i] : SpellLabelsEn[i];
-            var btn = CreateButton(rtBtn, BtnNormal, label, _cjkOk ? 21f : 17f, () => ModMain.Instance?.SelectSpell(MagicOrder[idx]));
-            if (i < _magicImgs.Length) _magicImgs[i] = btn != null ? btn.GetComponent<Image>() : null;
+            var btn = CreateButton(rtBtn, BtnNormal, label, _cjkOk ? 21f : 17f, () => ModMain.Instance?.SelectSpell(MagicOrder[gi]));
+            if (idx < _magicImgs.Length) _magicImgs[idx] = btn != null ? btn.GetComponent<Image>() : null;
         }
+        if (pages > 1)
+        {
+            float y = -(12 * (SpellBtnH + SpellBtnGap) - SpellBtnGap + 8f);
+            var prevRt = CreateRect("SpellPrev", _magicPage, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(Col0, y), new Vector2(150f, 44f));
+            CreateButton(prevRt, SmallBtn, _cjkOk ? "上一页" : "PREV", 20f, () => SetSpellPage(SpellPage - 1), true);
+            CreateText(_magicPage, "SpellPageText", $"{SpellPage + 1} / {pages}", 21f, TextDim, Il2CppTMPro.TextAlignmentOptions.Midline, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(Col0 + 158f, y), new Vector2(152f, 44f));
+            var nextRt = CreateRect("SpellNext", _magicPage, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(Col0 + 318f, y), new Vector2(150f, 44f));
+            CreateButton(nextRt, SmallBtn, _cjkOk ? "下一页" : "NEXT", 20f, () => SetSpellPage(SpellPage + 1), true);
+        }
+    }
+
+    internal void OnSpellPageChanged()
+    {
+        try
+        {
+            if (!_built) return;
+            if (_tab == 1) { BuildMagicPage(); Refresh(); }
+        }
+        catch { }
     }
 
     internal static void EnsureEventSystem()
@@ -605,12 +698,16 @@ internal sealed class ModUi
                     try { _weaponImgs[i].color = sel ? BtnSelected : BtnNormal; } catch { }
                 }
             }
-            for (int i = 0; i < MagicOrder.Length; i++)
+            int mstart = SpellPage * MagicPerPage;
+            int mend = Mathf.Min(MagicOrder.Length, mstart + MagicPerPage);
+            for (int i = mstart; i < mend; i++)
             {
+                int idx = i - mstart;
+                if (idx < 0 || idx >= _magicImgs.Length) continue;
                 bool sel = _rt.ActiveSpell == MagicOrder[i];
-                if (_magicImgs[i] != null)
+                if (_magicImgs[idx] != null)
                 {
-                    try { _magicImgs[i].color = sel ? BtnSelected : BtnNormal; } catch { }
+                    try { _magicImgs[idx].color = sel ? BtnSelected : BtnNormal; } catch { }
                 }
             }
             if (_dropCfg != null) _dropCfg.gameObject.SetActive(_rt.Active == CustomWeapon.Droplet);

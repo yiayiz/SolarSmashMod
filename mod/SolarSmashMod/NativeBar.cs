@@ -98,6 +98,19 @@ internal static class NativeBar
         screenY = 0f;
         try
         {
+            Camera cam = null;
+            try
+            {
+                var menu = UIWeaponMenu.instance;
+                Canvas canvas = null;
+                if (menu != null)
+                {
+                    if (menu.weaponGroup != null) canvas = menu.weaponGroup.GetComponentInParent<Canvas>();
+                    if (canvas == null) canvas = menu.GetComponentInParent<Canvas>();
+                }
+                if (canvas != null && canvas.renderMode != RenderMode.ScreenSpaceOverlay) cam = canvas.worldCamera;
+            }
+            catch { }
             for (int i = 0; i < _items.Count; i++)
             {
                 var it = _items[i];
@@ -105,7 +118,7 @@ internal static class NativeBar
                 var rt = it.Go.transform as RectTransform;
                 if (rt == null) continue;
                 Vector3 world = rt.TransformPoint(new Vector3(0f, rt.rect.yMax, 0f));
-                Vector2 sp = RectTransformUtility.WorldToScreenPoint(null, world);
+                Vector2 sp = RectTransformUtility.WorldToScreenPoint(cam, world);
                 if (sp.y <= 0f) continue;
                 screenY = sp.y;
                 return true;

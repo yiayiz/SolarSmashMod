@@ -4,6 +4,8 @@ namespace SolarSmashMod;
 
 internal static class Ptn
 {
+    public const float MinBrush = 0.22f;
+
     public static void Basis(Vector3 normal, out Vector3 t1, out Vector3 t2)
     {
         var cam = Camera.main;
@@ -22,20 +24,26 @@ internal static class Ptn
         return c + d.normalized * (R * depth);
     }
 
-    private static void Hit(Vector3 p, float brush, float intensity, float amp, bool debris)
+    public static void Hit(Vector3 p, float R, float brushRel, float intensity, float amp, bool debris)
     {
-        PlanetApi.Damage(p, brush, intensity, amp, debris);
+        float b = brushRel;
+        if (b < MinBrush)
+        {
+            b = MinBrush + (b - MinBrush) * 0.22f;
+            amp *= 1.3f;
+        }
+        PlanetApi.Damage(p, R * b, intensity, amp, debris);
     }
 
     public static void Crater(Vector3 c, float R, Vector3 n, float k = 1f, bool debris = true)
     {
         Basis(n, out var t1, out var t2);
-        Hit(Pt(c, R, n, t1, t2, 0f, 0f, 0.97f), R * 0.28f * k, 1f, 3.6f, debris);
+        Hit(Pt(c, R, n, t1, t2, 0f, 0f, 0.97f), R, 0.28f * k, 1f, 3.6f, debris);
         for (int i = 0; i < 6; i++)
         {
             float a = i / 6f * Mathf.PI * 2f + UnityEngine.Random.Range(-0.25f, 0.25f);
             float rr = 0.36f * k * UnityEngine.Random.Range(0.9f, 1.15f);
-            Hit(Pt(c, R, n, t1, t2, Mathf.Cos(a) * rr, Mathf.Sin(a) * rr), R * 0.12f * k, 0.95f, 2.2f, debris);
+            Hit(Pt(c, R, n, t1, t2, Mathf.Cos(a) * rr, Mathf.Sin(a) * rr), R, 0.12f * k, 0.95f, 2.2f, debris);
         }
     }
 
@@ -53,7 +61,7 @@ internal static class Ptn
             float taper = 1f - Mathf.Abs(f - 0.5f) * 1.4f;
             float z = ((i % 2 == 0) ? 1f : -1f) * width * UnityEngine.Random.Range(0.55f, 1.1f) * taper;
             float b = brush * (0.75f + 0.45f * (1f - f));
-            Hit(Pt(c, R, n, t1, t2, ax * s + px * z, ay * s + py * z), R * b, 1f, 3.0f, debris);
+            Hit(Pt(c, R, n, t1, t2, ax * s + px * z, ay * s + py * z), R, b, 1f, 3.0f, debris);
         }
         for (int k = 0; k < branches; k++)
         {
@@ -64,7 +72,7 @@ internal static class Ptn
             {
                 float s = (i / (float)bs) * len * 0.42f;
                 float zz = ((i % 2 == 0) ? 1f : -1f) * width * 0.5f;
-                Hit(Pt(c, R, n, t1, t2, bx * s - by * zz, by * s + bx * zz), R * brush * 0.72f, 0.95f, 2.4f, debris);
+                Hit(Pt(c, R, n, t1, t2, bx * s - by * zz, by * s + bx * zz), R, brush * 0.72f, 0.95f, 2.4f, debris);
             }
         }
     }
@@ -76,7 +84,7 @@ internal static class Ptn
         for (int i = 0; i < count; i++)
         {
             float a = off + i / (float)count * Mathf.PI * 2f;
-            Hit(Pt(c, R, n, t1, t2, Mathf.Cos(a) * radius, Mathf.Sin(a) * radius), R * brush, 0.95f, amp, debris);
+            Hit(Pt(c, R, n, t1, t2, Mathf.Cos(a) * radius, Mathf.Sin(a) * radius), R, brush, 0.95f, amp, debris);
         }
     }
 
@@ -95,7 +103,7 @@ internal static class Ptn
             float a = UnityEngine.Random.Range(0f, Mathf.PI * 2f);
             float rr = Mathf.Sqrt(UnityEngine.Random.value) * spread;
             float b = brush * UnityEngine.Random.Range(0.8f, 1.25f);
-            Hit(Pt(c, R, n, t1, t2, Mathf.Cos(a) * rr, Mathf.Sin(a) * rr), R * b, 0.95f, amp, debris);
+            Hit(Pt(c, R, n, t1, t2, Mathf.Cos(a) * rr, Mathf.Sin(a) * rr), R, b, 0.95f, amp, debris);
         }
     }
 
@@ -105,7 +113,7 @@ internal static class Ptn
         {
             Vector3 d = UnityEngine.Random.onUnitSphere;
             float b = brush * UnityEngine.Random.Range(0.8f, 1.2f);
-            Hit(c + d * (R * 0.985f), R * b, 0.95f, amp, debris);
+            Hit(c + d * (R * 0.985f), R, b, 0.95f, amp, debris);
         }
     }
 
@@ -113,7 +121,7 @@ internal static class Ptn
     {
         Basis(n, out var t1, out var t2);
         float off = UnityEngine.Random.Range(0f, Mathf.PI * 2f);
-        if (withCenter) Hit(Pt(c, R, n, t1, t2, 0f, 0f, 0.97f), R * brush * 1.5f, 1f, amp + 0.6f, debris);
+        if (withCenter) Hit(Pt(c, R, n, t1, t2, 0f, 0f, 0.97f), R, brush * 1.5f, 1f, amp + 0.6f, debris);
         int per = 4;
         for (int a = 0; a < arms; a++)
         {
@@ -124,7 +132,7 @@ internal static class Ptn
                 float f = i / (float)per;
                 float s = f * len;
                 float b = brush * (1f - 0.5f * f);
-                Hit(Pt(c, R, n, t1, t2, ax * s, ay * s), R * b, 0.95f, amp, debris);
+                Hit(Pt(c, R, n, t1, t2, ax * s, ay * s), R, b, 0.95f, amp, debris);
             }
         }
     }
@@ -139,7 +147,7 @@ internal static class Ptn
             float ang = off + f * turns * Mathf.PI * 2f;
             float rr = maxR * (0.08f + 0.92f * f);
             float b = brush * (1.15f - 0.45f * f);
-            Hit(Pt(c, R, n, t1, t2, Mathf.Cos(ang) * rr, Mathf.Sin(ang) * rr), R * b, 0.95f, amp, debris);
+            Hit(Pt(c, R, n, t1, t2, Mathf.Cos(ang) * rr, Mathf.Sin(ang) * rr), R, b, 0.95f, amp, debris);
         }
     }
 
@@ -155,7 +163,7 @@ internal static class Ptn
             {
                 float u = (x - (nx - 1) * 0.5f) * spacing;
                 float v = (y - (ny - 1) * 0.5f) * spacing;
-                Hit(Pt(c, R, n, t1, t2, ax * u + px * v, ay * u + py * v), R * brush, 0.95f, amp, debris);
+                Hit(Pt(c, R, n, t1, t2, ax * u + px * v, ay * u + py * v), R, brush, 0.95f, amp, debris);
             }
         }
     }
@@ -171,7 +179,7 @@ internal static class Ptn
             float s = (f - 0.5f) * len;
             float j = UnityEngine.Random.Range(-jitter, jitter);
             float b = brush * (0.8f + 0.4f * Mathf.Sin(f * Mathf.PI));
-            Hit(Pt(c, R, n, t1, t2, ax * s - ay * j, ay * s + ax * j), R * b, 0.95f, amp, debris);
+            Hit(Pt(c, R, n, t1, t2, ax * s - ay * j, ay * s + ax * j), R, b, 0.95f, amp, debris);
         }
     }
 
@@ -188,10 +196,10 @@ internal static class Ptn
                 if (i == 0) continue;
                 float s = (i / 4f) * len;
                 float b = brush * (1f - 0.45f * Mathf.Abs(i) / 4f);
-                Hit(Pt(c, R, n, t1, t2, ax * s, ay * s), R * b, 0.95f, amp, debris);
+                Hit(Pt(c, R, n, t1, t2, ax * s, ay * s), R, b, 0.95f, amp, debris);
             }
         }
-        if (withCenter) Hit(Pt(c, R, n, t1, t2, 0f, 0f, 0.97f), R * brush * 1.7f, 1f, amp + 0.6f, debris);
+        if (withCenter) Hit(Pt(c, R, n, t1, t2, 0f, 0f, 0.97f), R, brush * 1.7f, 1f, amp + 0.6f, debris);
     }
 
     public static void Web(Vector3 c, float R, Vector3 n, float len, float brush, float amp = 2.6f, bool debris = true)
@@ -206,10 +214,10 @@ internal static class Ptn
             {
                 if (i == 0) continue;
                 float s = (i / 3f) * len;
-                Hit(Pt(c, R, n, t1, t2, ax * s, ay * s), R * brush * (1f - 0.4f * Mathf.Abs(i) / 3f), 0.95f, amp, debris);
+                Hit(Pt(c, R, n, t1, t2, ax * s, ay * s), R, brush * (1f - 0.4f * Mathf.Abs(i) / 3f), 0.95f, amp, debris);
             }
         }
-        Hit(Pt(c, R, n, t1, t2, 0f, 0f, 0.97f), R * brush * 1.5f, 1f, amp + 0.4f, debris);
+        Hit(Pt(c, R, n, t1, t2, 0f, 0f, 0.97f), R, brush * 1.5f, 1f, amp + 0.4f, debris);
     }
 
     public static void BiteArc(Vector3 c, float R, Vector3 n, int teeth, float span, float brush, float amp = 2.8f, bool debris = true)
@@ -222,7 +230,7 @@ internal static class Ptn
             float f = teeth <= 1 ? 0.5f : i / (float)(teeth - 1);
             float s = (f - 0.5f) * span;
             float arc = 0.06f * Mathf.Sin(f * Mathf.PI);
-            Hit(Pt(c, R, n, t1, t2, ax * s + (-ay) * arc, ay * s + ax * arc), R * brush, 0.95f, amp, debris);
+            Hit(Pt(c, R, n, t1, t2, ax * s + (-ay) * arc, ay * s + ax * arc), R, brush, 0.95f, amp, debris);
         }
     }
 }

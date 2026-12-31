@@ -19,6 +19,8 @@ internal static class NativePicker
     private const float RowGap = 9f;
     private const int WeaponCols = 7;
     private const int SpellCols = 8;
+    private const int SpellRowsPerPage = 3;
+    private const float PagerH = 50f;
 
     private sealed class Tile
     {
@@ -55,12 +57,31 @@ internal static class NativePicker
         try { if (_canvasGo != null) _canvasGo.SetActive(false); } catch { }
     }
 
+    public static void OnPageChanged()
+    {
+        try
+        {
+            if (_mode == ModeSpells && _canvasGo != null && _canvasGo.activeSelf)
+            {
+                Rebuild();
+                Refresh();
+            }
+        }
+        catch { }
+    }
+
     public static void Show(int mode)
     {
         try
         {
             if (!EnsureCanvas()) return;
             _mode = mode;
+            if (mode == ModeSpells)
+            {
+                int pages = ModUi.SpellPageCount;
+                if (ModUi.SpellPage >= pages) ModUi.SpellPage = pages - 1;
+                if (ModUi.SpellPage < 0) ModUi.SpellPage = 0;
+            }
             Rebuild();
             _canvasGo.SetActive(true);
             Refresh();
@@ -135,11 +156,16 @@ internal static class NativePicker
             _root = null;
         }
         bool spells = _mode == ModeSpells;
-        int count = spells ? ModUi.MagicOrder.Length : ModUi.WeaponOrder.Length;
+        int total = spells ? ModUi.MagicOrder.Length : ModUi.WeaponOrder.Length;
         int cols = spells ? SpellCols : WeaponCols;
+        int pages = spells ? ModUi.SpellPageCount : 1;
+        int perPage = spells ? SpellCols * SpellRowsPerPage : total;
+        int start = spells ? ModUi.SpellPage * perPage : 0;
+        int count = spells ? Mathf.Max(0, Mathf.Min(perPage, total - start)) : total;
         int rows = Mathf.Max(1, (count + cols - 1) / cols);
         float gridW = cols * TileSize + (cols - 1) * TileGap;
         float gridH = rows * TileSize + (rows - 1) * TileGap;
+        float pagerH = pages > 1 ? PagerH : 0f;
 
         var rootGo = new GameObject("PickerRoot");
         _root = rootGo.AddComponent<RectTransform>();
@@ -149,13 +175,18 @@ internal static class NativePicker
         _root.pivot = new Vector2(0.5f, 0f);
         _barY = BarY;
         float sf = _canvas != null && _canvas.scaleFactor > 0.0001f ? _canvas.scaleFactor : 1f;
-        if (NativeBar.TryGetRowTopScreenY(out float rowTopScreen))
+        bool wide = Screen.width > Screen.height;
+        if (wide)
+        {
+            _barY = 18f;
+        }
+        else if (NativeBar.TryGetRowTopScreenY(out float rowTopScreen))
         {
             float logical = rowTopScreen / sf;
             if (logical > 40f && logical < 1200f) _barY = logical + RowGap;
         }
         _root.anchoredPosition = new Vector2(0f, _barY);
-        _root.sizeDelta = new Vector2(gridW + Pad * 2f, gridH + Pad * 2f);
+        _root.sizeDelta = new Vector2(gridW + Pad * 2f, gridH + Pad * 2f + pagerH);
 
         var bg = rootGo.AddComponent<Image>();
         bg.color = new Color(0.04f, 0.06f, 0.12f, 0.90f);
@@ -167,8 +198,8 @@ internal static class NativePicker
             int row = i / cols;
             var tile = new Tile();
             tile.IsSpell = spells;
-            tile.Weapon = spells ? CustomWeapon.None : ModUi.WeaponOrder[i];
-            tile.Spell = spells ? ModUi.MagicOrder[i] : MagicSpell.None;
+            tile.Weapon = spells ? CustomWeapon.None : ModUi.WeaponOrder[start + i];
+            tile.Spell = spells ? ModUi.MagicOrder[start + i] : MagicSpell.None;
 
             var rtGo = new GameObject("Tile_" + (spells ? tile.Spell.ToString() : tile.Weapon.ToString()));
             var rt = rtGo.AddComponent<RectTransform>();
@@ -246,6 +277,99 @@ internal static class NativePicker
             tile.Label = label;
             _tiles.Add(tile);
         }
+
+        if (pages > 1)
+        {
+            float btnW = 160f;
+            float btnH = PagerH - 12f;
+            var prevGo = new GameObject("PagePrev");
+            var prevRt = prevGo.AddComponent<RectTransform>();
+            prevRt.SetParent(_root, false);
+            prevRt.anchorMin = new Vector2(0f, 0f);
+            prevRt.anchorMax = new Vector2(0f, 0f);
+            prevRt.pivot = new Vector2(0f, 0f);
+            prevRt.anchoredPosition = new Vector2(Pad, 6f);
+            prevRt.sizeDelta = new Vector2(btnW, btnH);
+            AddPagerButton(prevRt, ModUi.CjkOk ? "上一页" : "PREV", () => ModUi.SetSpellPage(ModUi.SpellPage - 1));
+
+            var nextGo = new GameObject("PageNext");
+            var nextRt = nextGo.AddComponent<RectTransform>();
+            nextRt.SetParent(_root, false);
+            nextRt.anchorMin = new Vector2(0f, 0f);
+            nextRt.anchorMax = new Vector2(0f, 0f);
+            nextRt.pivot = new Vector2(0f, 0f);
+            nextRt.anchoredPosition = new Vector2(Pad + gridW - btnW, 6f);
+            nextRt.sizeDelta = new Vector2(btnW, btnH);
+            AddPagerButton(nextRt, ModUi.CjkOk ? "下一页" : "NEXT", () => ModUi.SetSpellPage(ModUi.SpellPage + 1));
+
+            var textGo = new GameObject("PageText");
+            var textRt = textGo.AddComponent<RectTransform>();
+            textRt.SetParent(_root, false);
+            textRt.anchorMin = new Vector2(0f, 0f);
+            textRt.anchorMax = new Vector2(0f, 0f);
+            textRt.pivot = new Vector2(0f, 0f);
+            textRt.anchoredPosition = new Vector2(Pad + btnW + 8f, 6f);
+            textRt.sizeDelta = new Vector2(gridW - 2f * btnW - 16f, btnH);
+            var text = textGo.AddComponent<Il2CppTMPro.TextMeshProUGUI>();
+            try
+            {
+                if (ModUi.CjkFont != null)
+                {
+                    text.font = ModUi.CjkFont;
+                    try { text.fontSharedMaterial = ModUi.CjkFont.material; } catch { }
+                }
+            }
+            catch { }
+            text.text = $"{ModUi.SpellPage + 1} / {pages}";
+            text.fontSize = 21f;
+            text.enableAutoSizing = false;
+            text.color = new Color(0.85f, 0.92f, 1f, 1f);
+            text.alignment = Il2CppTMPro.TextAlignmentOptions.Midline;
+            text.raycastTarget = false;
+        }
+    }
+
+    private static void AddPagerButton(RectTransform rt, string label, Action onClick)
+    {
+        try
+        {
+            var img = rt.gameObject.AddComponent<Image>();
+            img.color = new Color(0.18f, 0.25f, 0.38f, 0.98f);
+            img.raycastTarget = true;
+            var btn = rt.gameObject.AddComponent<Button>();
+            btn.targetGraphic = img;
+            try { btn.transition = Selectable.Transition.ColorTint; } catch { }
+            try
+            {
+                var action = DelegateSupport.ConvertDelegate<UnityEngine.Events.UnityAction>(onClick);
+                btn.onClick.AddListener(action);
+            }
+            catch { }
+            var textGo = new GameObject("Label");
+            var textRt = textGo.AddComponent<RectTransform>();
+            textRt.SetParent(rt, false);
+            textRt.anchorMin = Vector2.zero;
+            textRt.anchorMax = Vector2.one;
+            textRt.offsetMin = new Vector2(2f, 0f);
+            textRt.offsetMax = new Vector2(-2f, 0f);
+            var text = textGo.AddComponent<Il2CppTMPro.TextMeshProUGUI>();
+            try
+            {
+                if (ModUi.CjkFont != null)
+                {
+                    text.font = ModUi.CjkFont;
+                    try { text.fontSharedMaterial = ModUi.CjkFont.material; } catch { }
+                }
+            }
+            catch { }
+            text.text = label;
+            text.fontSize = 20f;
+            text.enableAutoSizing = false;
+            text.color = new Color(0.92f, 0.96f, 1f, 1f);
+            text.alignment = Il2CppTMPro.TextAlignmentOptions.Midline;
+            text.raycastTarget = false;
+        }
+        catch { }
     }
 
     private static void OnTileClicked(bool isSpell, CustomWeapon w, MagicSpell s)

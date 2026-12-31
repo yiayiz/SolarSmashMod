@@ -2,9 +2,9 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-An unofficial fan-made mod for the Android version of *Solar Smash*, written in C# and loaded through LemonLoader / MelonLoader. It adds **7 new weapons** and **32 magic spells** on top of the game's own IL2CPP API. The new weapons and spells follow the game's own two-level weapon bar: in the Spaceships category two extra icons — **扩展武器 (extra weapons)** and **魔法 (magic)** — appear right after the vanilla `Wildcard / Haywire / Ironclad`, and tapping one opens the matching 7 weapon / 32 spell tiles above the bar (icons + Chinese names). The draggable mod panel remains as a second entry point.
+An unofficial fan-made mod for the Android version of *Solar Smash*, written in C# and loaded through LemonLoader / MelonLoader. It adds **7 new weapons** and **48 magic spells** on top of the game's own IL2CPP API. The new weapons and spells follow the game's own two-level weapon bar: in the Spaceships category two extra icons — **扩展武器 (extra weapons)** and **魔法 (magic)** — appear right after the vanilla `Wildcard / Haywire / Ironclad`, and tapping one opens the matching 7 weapon / 24 spell tiles per page above the bar (icons + Chinese names, with paging). The draggable mod panel remains as a second entry point.
 
-> Current version: **v1.4.0 (fifth release)** — the whole native weapon bar (category tab row + weapon row) sits lower, the picker strip opens right above the native weapon row (no empty row in between, and the 4-row spell grid no longer covers the planet), and the Chinese labels are larger (weapons 30/32, spells 14–19). Dual-Vector Foil now cross-fades a snapshot disc in over the 3D planet instead of hard-cutting, and the held 2D plane stays still with a slowly pulsing golden ring. The Devour Whale bites outside the planet's surface instead of pushing its head inside. Eight spell effects were reworked to look more distinct (3D tilted arcane rings, Inferno fireball barrage, Hellfire staggered double-ring pillars, Dark Fire spiralling fireballs, Holy Nova radial rays + rising pillars, Consecration glowing ground disc + golden pillars, Acid Burst parabolic splashes + bubbling orbs, Death Blossom spiralling petals).
+> Current version: **v1.5.0 (sixth release)** — fixes the many spells that looked like pure visuals with no damage (most spell brushes were only 6–9% of the planet radius, smaller than a single voxel, so they barely scratched the planet; every hit now leaves a visible molten crater and really reduces planet mass). The spell list is now paged: 3 rows × 8 columns = 24 spells per page, with small **上一页 / 下一页** (prev / next) buttons under the grid, and the panel's MAGIC page pages the same way. 16 new spells inspired by *Diablo 2 / 3 / 4* were added (Frozen Orb, Nova, Fire Wall, Charged Bolt, Glacial Spike, Poison Nova, Bone Spear, Blessed Hammer, Fist of the Heavens, Volcano, Tornado, Arcane Torrent, Black Hole, Heaven's Fury, Ball Lightning, Bone Storm), bringing the total to 48 spells (exactly 2 pages).
 >
 > [中文](README.md) | English
 
@@ -12,7 +12,7 @@ An unofficial fan-made mod for the Android version of *Solar Smash*, written in 
 
 Once you enter planet mode there are two ways to use the mod, and both work at the same time:
 
-1. **The game's own weapon bar (two levels)**: switch to the **Spaceships** category — right after the vanilla `Wildcard / Haywire / Ironclad` there are two extra buttons: **扩展武器** (blue grid icon) and **魔法** (purple sparkle icon). Tapping "扩展武器" pops up 7 weapon tiles directly above the native weapon row (one row of 7, separated by a thin gap); tapping "魔法" pops up 32 spell tiles (8 columns × 4 rows, clear of the planet). Tapping the same entry again collapses it, and it auto-closes when you switch vanilla category, pick a vanilla weapon or reset the planet. The selected tile is highlighted in gold and stays in sync with the top-left panel.
+1. **The game's own weapon bar (two levels)**: switch to the **Spaceships** category — right after the vanilla `Wildcard / Haywire / Ironclad` there are two extra buttons: **扩展武器** (blue grid icon) and **魔法** (purple sparkle icon). Tapping "扩展武器" pops up 7 weapon tiles directly above the native weapon row (one row of 7, separated by a thin gap); tapping "魔法" pops up the spell grid (8 columns × 3 rows = 24 per page, 2 pages, with 上一页 / 下一页 buttons and a `1 / 2` page indicator below the grid). On the unfolded fold screen (landscape) the picker sits at the bottom centre so it stays clear of the planet. Tapping the same entry again collapses it, and it auto-closes when you switch vanilla category, pick a vanilla weapon or reset the planet. The selected tile is highlighted in gold and stays in sync with the top-left panel.
 2. **The top-left MOD panel**: drag the title bar to move it, `OFF` cancels the active mod weapon, `收起 / 展开` collapses the panel, and the panel has `武器 WEAPONS` and `魔法 MAGIC` tabs (the active page is rebuilt on every tab switch; includes the droplet's `HITS` and `SPEED` controls).
 
 ### WEAPONS (7)
@@ -27,9 +27,11 @@ Once you enter planet mode there are two ways to use the mod, and both work at t
 | **Photoid Spike** | Tap the planet; after a 10-second countdown a black spike with orange stripes slams into the planet, which shatters into debris and drops straight to 0% |
 | **4D Slice** | Tap the planet to cut it with 16 purple lines, then turn its image into a spinning purple 4D hypercube (outer cube textured with the planet snapshot, inner cube translucent purple + purple edges) that shrinks and fades away, destroying the planet to 0% with no leftovers |
 
-### MAGIC (32)
+### MAGIC (48)
 
 > Since v1.3.0 every spell carves its own destruction pattern (no longer one generic round blast) and has distinct visuals: lightning spells leave long jagged cracks, Frost Ring / Death Ripple leave ring pits, Smite a cross, Starburst / Frost Nova a starburst, Arcane Explosion a spiral, Hellfire a 3×3 grid, Acid Burst / Poison Cloud scattered shallow pits, Dragon Breath / Sunray sweeping grooves, Meteor Shower craters with ejecta rims, and so on. The 7 projectile spells (Pyroblast, Chaos Bolt, Shadow Bolt, Lava Burst, Smite, Magic Arrow, Ice Bolt) also differ in projectile shape, trajectory (erratic / high arc / light pillar / dart / ice crystal) and impact effects.
+>
+> Since v1.5.0 every spell's damage brush is guaranteed to be larger than a voxel (small brushes are scaled up to 19–25% of the planet radius with deeper removal), so each cast leaves a visible molten crater and really reduces planet mass (about 1–6% per cast, more for the big spells) instead of being pure visuals.
 
 **The 8 base spells inspired by *Heroes of Might and Magic III***
 
@@ -77,6 +79,27 @@ Once you enter planet mode there are two ways to use the mod, and both work at t
 | **Sunray** | A golden pillar of sunlight strikes straight down with an expanding halo |
 | **Death Blossom** | 12 petals spiral open into a flower-like multi-stage burst |
 | **Mass Distortion** | A dark distortion sphere plus purple distortion ripples expand in several waves |
+
+**The 16 spells inspired by *Diablo 2 / 3 / 4* (new in v1.5.0, 48 total)**
+
+| Spell | Effect |
+| --- | --- |
+| **Frozen Orb** | An ice orb falls from the sky and shatters into 12 ice shards flying outward (D2 / D3 / D4 Sorceress) |
+| **Nova** | A blue-white lightning ring with 10 spinning lightning rays expands outward (D2 Sorceress) |
+| **Fire Wall** | 10 fire pillars form a wall of fire burning across the surface (D2 / D4 Sorceress) |
+| **Charged Bolt** | 12 small lightning bolts strike in sequence, each exploding on impact (D2 / D3 Sorceress) |
+| **Glacial Spike** | 7 ice spikes erupt from the target point and burst into an ice ring (D2 Sorceress) |
+| **Poison Nova** | A green poison ring with 8 bubbling poison orbs expanding outward (D2 Necromancer) |
+| **Bone Spear** | A giant bone spear stabs down from the sky, leaving a long groove and cross crack (D2 / D4 Necromancer) |
+| **Blessed Hammer** | 6 golden war hammers orbit the target point (D2 Paladin) |
+| **Fist of the Heavens** | A sky lightning strike plus 8 holy bolts scattering outward (D2 Paladin) |
+| **Volcano** | A volcano cone rises at the target and erupts 6 fireballs around it (D2 Druid) |
+| **Tornado** | 3 spinning twisters sweep back and forth across the surface (D2 / D4 Druid) |
+| **Arcane Torrent** | 10 purple arcane orbs rain down one after another (D3 Wizard) |
+| **Black Hole** | A black singularity pulls in rings then bursts into a crater + spiral + ring pit (D3 Wizard) |
+| **Heaven's Fury** | 6 beams of holy light strike in sequence around the target (D3 Crusader) |
+| **Ball Lightning** | 3 electric balls orbit and crawl across the surface, discharging continuously (D4 Sorcerer) |
+| **Bone Storm** | 16 bone blades spin around the target into a bone storm (D4 Necromancer) |
 
 ### Misc
 
@@ -157,7 +180,8 @@ See [Releases](../../releases) for each version's notes, listed here in version 
 | [v1.1.0 (second version)](https://github.com/yiayiz/SolarSmashMod/releases/tag/v1.1.0) | MAGIC category (8 spells); triggers the game's planet completion screen; draggable compact panel; droplet re-aiming; two-dimensional foil; thinner ice ray, new whale model | Source only |
 | [v1.2.0 (third version)](https://github.com/yiayiz/SolarSmashMod/releases/tag/v1.2.0) | Native weapon bar embedding (39 buttons in 7 categories with icons and Chinese names); Chinese UI; 32 spells; foil / 4D slice fixes; Photoid Spike and 4D Slice; bigger, brighter whale; reworked flash effects | Source only |
 | [v1.3.0 (fourth version)](https://github.com/yiayiz/SolarSmashMod/releases/tag/v1.3.0) | Two-level native weapon bar (extra weapons / magic entries after Wildcard / Haywire / Ironclad in Spaceships that open a 7-weapon / 32-spell picker strip); mod panel tabs rebuilt on every switch; distinct projectile shapes, trajectories and effects for the 7 projectile spells; unique destruction patterns for all 32 spells and 7 weapons (jagged cracks, ring pits, crosses, starbursts, spirals, grids, webs, scatter, sweeping bands, bite arcs, …); Dual-Vector Foil keeps its 2D picture until the completion dialog; Devour Whale jaw animation, multi-chunk bite marks and chunks flying into its mouth | Source only |
-| [v1.4.0 (fifth version)](https://github.com/yiayiz/SolarSmashMod/releases/tag/v1.4.0) (latest) | Native weapon bar shifted down with the picker opening right above it; larger Chinese icon labels; Dual-Vector Foil cross-fades its snapshot disc in and holds a still 2D plane with a pulsing golden ring; Devour Whale bites outside the planet surface; 8 spell effects reworked for stronger visual differences | Source only |
+| [v1.4.0 (fifth version)](https://github.com/yiayiz/SolarSmashMod/releases/tag/v1.4.0) | Native weapon bar shifted down with the picker opening right above it; larger Chinese icon labels; Dual-Vector Foil cross-fades its snapshot disc in and holds a still 2D plane with a pulsing golden ring; Devour Whale bites outside the planet surface; 8 spell effects reworked for stronger visual differences | Source only |
+| [v1.5.0 (sixth version)](https://github.com/yiayiz/SolarSmashMod/releases/tag/v1.5.0) (latest) | Fixed most spells having damage brushes smaller than a voxel (pure visuals, no destruction) — every hit now leaves a visible molten crater and reduces mass; paged spell picker and panel MAGIC page (3 rows × 24 per page with prev/next buttons); 16 new *Diablo 2/3/4*-inspired spells (48 total) | Source only |
 
 ## Disclaimer (summary)
 
