@@ -29,12 +29,16 @@ internal static class NativeBar
     private static readonly List<Injected> _items = new List<Injected>();
     private static readonly List<object> _keep = new List<object>();
     private static Transform _container;
+    private static RectTransform _weaponGroupRt;
+    private static Vector2 _weaponGroupBase;
+    private const float WeaponGroupShiftY = -260f;
 
     public static bool IsInjected => _injected;
 
     public static void Reset()
     {
         RemoveInjectedChildren();
+        RestoreWeaponGroup();
         _injected = false;
         _failed = false;
         _timer = 0f;
@@ -60,9 +64,61 @@ internal static class NativeBar
         catch { }
     }
 
+    private static void RestoreWeaponGroup()
+    {
+        try
+        {
+            if (_weaponGroupRt != null) _weaponGroupRt.anchoredPosition = _weaponGroupBase;
+        }
+        catch { }
+        _weaponGroupRt = null;
+    }
+
+    private static void ApplyWeaponGroupShift()
+    {
+        try
+        {
+            var menu = UIWeaponMenu.instance;
+            if (menu == null || menu.weaponGroup == null) return;
+            if (_weaponGroupRt == null)
+            {
+                _weaponGroupRt = menu.weaponGroup.gameObject.transform as RectTransform;
+                if (_weaponGroupRt == null) return;
+                _weaponGroupBase = _weaponGroupRt.anchoredPosition;
+            }
+            var want = new Vector2(_weaponGroupBase.x, _weaponGroupBase.y + WeaponGroupShiftY);
+            if ((_weaponGroupRt.anchoredPosition - want).sqrMagnitude > 0.25f)
+                _weaponGroupRt.anchoredPosition = want;
+        }
+        catch { }
+    }
+
+    public static bool TryGetRowTopScreenY(out float screenY)
+    {
+        screenY = 0f;
+        try
+        {
+            for (int i = 0; i < _items.Count; i++)
+            {
+                var it = _items[i];
+                if (it == null || it.Go == null) continue;
+                var rt = it.Go.transform as RectTransform;
+                if (rt == null) continue;
+                Vector3 world = rt.TransformPoint(new Vector3(0f, rt.rect.yMax, 0f));
+                Vector2 sp = RectTransformUtility.WorldToScreenPoint(null, world);
+                if (sp.y <= 0f) continue;
+                screenY = sp.y;
+                return true;
+            }
+        }
+        catch { }
+        return false;
+    }
+
     private static void RequestReinject()
     {
         RemoveInjectedChildren();
+        RestoreWeaponGroup();
         _injected = false;
         _timer = 0f;
         _items.Clear();
@@ -134,6 +190,7 @@ internal static class NativeBar
         created += SpawnButton(container, template, templateSpawner, IdExpandWeapons, ModUi.ExpandWeaponLabel(), IconGen.ForExpand(false));
         created += SpawnButton(container, template, templateSpawner, IdExpandSpells, ModUi.ExpandSpellLabel(), IconGen.ForExpand(true));
         _injected = true;
+        ApplyWeaponGroupShift();
         log?.Msg($"[Native] injected {created} mod category buttons into {container.name}");
     }
 
@@ -226,6 +283,7 @@ internal static class NativeBar
                 }
             }
             if (_container == null) { RequestReinject(); return; }
+            ApplyWeaponGroupShift();
             bool categoryVisible = false;
             for (int i = 0; i < _items.Count; i++)
             {
@@ -264,7 +322,8 @@ internal static class NativeBar
                 try { if (nm.font != ModUi.CjkFont) nm.font = ModUi.CjkFont; } catch { }
                 try { nm.fontSharedMaterial = ModUi.CjkFont.material; } catch { }
             }
-            try { nm.fontSize = (label != null && label.Length >= 5) ? 22f : 24f; } catch { }
+            int len = label != null ? label.Length : 0;
+            try { nm.fontSize = len >= 5 ? 26f : (len == 4 ? 30f : 32f); } catch { }
             try { nm.enableAutoSizing = false; } catch { }
             try { nm.color = new Color(1f, 0.96f, 0.88f, 1f); } catch { }
             try { nm.overflowMode = Il2CppTMPro.TextOverflowModes.Overflow; } catch { }

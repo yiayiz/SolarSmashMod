@@ -12,10 +12,11 @@ internal static class NativePicker
     private const int ModeWeapons = 1;
     private const int ModeSpells = 2;
 
-    private const float TileSize = 100f;
-    private const float TileGap = 10f;
-    private const float Pad = 10f;
-    private const float BarY = 566f;
+    private const float TileSize = 92f;
+    private const float TileGap = 8f;
+    private const float Pad = 8f;
+    private const float BarY = 300f;
+    private const float RowGap = 9f;
     private const int WeaponCols = 7;
     private const int SpellCols = 8;
 
@@ -33,7 +34,9 @@ internal static class NativePicker
 
     private static int _mode = ModeNone;
     private static GameObject _canvasGo;
+    private static Canvas _canvas;
     private static RectTransform _root;
+    private static float _barY = BarY;
     private static readonly List<Tile> _tiles = new List<Tile>();
     private static readonly List<Sprite> _frameCache = new List<Sprite>();
 
@@ -108,6 +111,7 @@ internal static class NativePicker
         var canvas = _canvasGo.AddComponent<Canvas>();
         canvas.renderMode = RenderMode.ScreenSpaceOverlay;
         canvas.sortingOrder = 31000;
+        _canvas = canvas;
         var scaler = _canvasGo.AddComponent<CanvasScaler>();
         scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
         scaler.referenceResolution = new Vector2(1920f, 1080f);
@@ -143,7 +147,14 @@ internal static class NativePicker
         _root.anchorMin = new Vector2(0.5f, 0f);
         _root.anchorMax = new Vector2(0.5f, 0f);
         _root.pivot = new Vector2(0.5f, 0f);
-        _root.anchoredPosition = new Vector2(0f, BarY);
+        _barY = BarY;
+        float sf = _canvas != null && _canvas.scaleFactor > 0.0001f ? _canvas.scaleFactor : 1f;
+        if (NativeBar.TryGetRowTopScreenY(out float rowTopScreen))
+        {
+            float logical = rowTopScreen / sf;
+            if (logical > 40f && logical < 1200f) _barY = logical + RowGap;
+        }
+        _root.anchoredPosition = new Vector2(0f, _barY);
         _root.sizeDelta = new Vector2(gridW + Pad * 2f, gridH + Pad * 2f);
 
         var bg = rootGo.AddComponent<Image>();
@@ -195,8 +206,8 @@ internal static class NativePicker
             iconRt.anchorMin = new Vector2(0.5f, 1f);
             iconRt.anchorMax = new Vector2(0.5f, 1f);
             iconRt.pivot = new Vector2(0.5f, 1f);
-            iconRt.anchoredPosition = new Vector2(0f, -3f);
-            iconRt.sizeDelta = new Vector2(68f, 68f);
+            iconRt.anchoredPosition = new Vector2(0f, -2f);
+            iconRt.sizeDelta = new Vector2(62f, 62f);
             var icon = iconGo.AddComponent<Image>();
             icon.sprite = isSpell ? IconGen.ForSpell(s) : IconGen.ForWeapon(w);
             icon.color = Color.white;
@@ -210,8 +221,8 @@ internal static class NativePicker
             labelRt.anchorMin = new Vector2(0f, 0f);
             labelRt.anchorMax = new Vector2(1f, 0f);
             labelRt.pivot = new Vector2(0.5f, 0f);
-            labelRt.anchoredPosition = new Vector2(0f, 2f);
-            labelRt.sizeDelta = new Vector2(-4f, 24f);
+            labelRt.anchoredPosition = new Vector2(0f, 1f);
+            labelRt.sizeDelta = new Vector2(-2f, 26f);
             var label = labelGo.AddComponent<Il2CppTMPro.TextMeshProUGUI>();
             try
             {
@@ -223,7 +234,8 @@ internal static class NativePicker
             }
             catch { }
             label.text = isSpell ? ModUi.SpellLabel(s) : ModUi.WeaponLabel(w);
-            label.fontSize = (label.text != null && label.text.Length > 4) ? 13f : 17f;
+            int tlen = label.text != null ? label.text.Length : 0;
+            label.fontSize = tlen > 4 ? 14f : (tlen == 4 ? 17f : 19f);
             label.enableAutoSizing = false;
             label.color = new Color(0.9f, 0.95f, 1f, 1f);
             label.alignment = Il2CppTMPro.TextAlignmentOptions.Midline;
