@@ -16,8 +16,8 @@ internal static class NativePicker
     private const float TileGap = 8f;
     private const float Pad = 8f;
     private const float BarY = 300f;
-    private const float RowGap = 9f;
-    private const int WeaponCols = 7;
+    private const float RowGap = 14f;
+    private const int WeaponCols = 8;
     private const int SpellCols = 8;
     private const int SpellRowsPerPage = 3;
     private const float PagerH = 50f;
@@ -39,6 +39,7 @@ internal static class NativePicker
     private static Canvas _canvas;
     private static RectTransform _root;
     private static float _barY = BarY;
+    private static float _rowTopScreen = 0f;
     private static readonly List<Tile> _tiles = new List<Tile>();
     private static readonly List<Sprite> _frameCache = new List<Sprite>();
 
@@ -96,7 +97,7 @@ internal static class NativePicker
             Rebuild();
             _canvasGo.SetActive(true);
             Refresh();
-            try { ModMain.Instance?.LoggerInstance.Msg($"[Picker] show mode={mode} barY={_barY:F1} sf={(_canvas != null ? _canvas.scaleFactor : 0f):F2} screen={Screen.width}x{Screen.height}"); } catch { }
+            try { ModMain.Instance?.LoggerInstance.Msg($"[Picker] show mode={mode} barY={_barY:F1} rowTop={_rowTopScreen:F0} sf={CanvasScale():F2} canvasSf={(_canvas != null ? _canvas.scaleFactor : 0f):F2} screen={Screen.width}x{Screen.height}"); } catch { }
         }
         catch (Exception e)
         {
@@ -153,6 +154,18 @@ internal static class NativePicker
         return true;
     }
 
+    private static float CanvasScale()
+    {
+        try
+        {
+            if (Screen.width <= 0 || Screen.height <= 0) return 1f;
+            float logW = Mathf.Log(Screen.width / 1920f, 2f);
+            float logH = Mathf.Log(Screen.height / 1080f, 2f);
+            return Mathf.Pow(2f, Mathf.Lerp(logW, logH, 0.5f));
+        }
+        catch { return 1f; }
+    }
+
     private static Sprite GetFrame(bool selected)
     {
         return IconGen.Frame(selected);
@@ -185,7 +198,8 @@ internal static class NativePicker
         _root.anchorMax = new Vector2(0.5f, 0f);
         _root.pivot = new Vector2(0.5f, 0f);
         _barY = BarY;
-        float sf = _canvas != null && _canvas.scaleFactor > 0.0001f ? _canvas.scaleFactor : 1f;
+        _rowTopScreen = 0f;
+        float sf = CanvasScale();
         bool wide = Screen.width > Screen.height;
         if (wide)
         {
@@ -193,6 +207,7 @@ internal static class NativePicker
         }
         else if (NativeBar.TryGetRowTopScreenY(out float rowTopScreen))
         {
+            _rowTopScreen = rowTopScreen;
             float logical = rowTopScreen / sf;
             if (logical > 40f && logical < 1200f) _barY = logical + RowGap;
         }

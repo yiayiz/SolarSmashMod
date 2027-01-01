@@ -126,19 +126,59 @@ internal static class NativeBar
             for (int i = 0; i < _items.Count; i++)
             {
                 var it = _items[i];
-                if (it == null || it.Go == null) continue;
-                RectTransform rt = null;
-                try { rt = it.Go.GetComponent<RectTransform>(); } catch { }
-                if (rt == null) continue;
-                Vector3 world = rt.TransformPoint(new Vector3(rt.rect.xMin, rt.rect.yMax, 0f));
-                Vector2 sp = RectTransformUtility.WorldToScreenPoint(cam, world);
-                if (sp.y <= 0f) continue;
-                screenY = sp.y;
+                if (it == null || it.Go == null || !it.Go.activeInHierarchy) continue;
+                float top = 0f;
+                try { MaxVisibleTop(it.Go.transform, cam, ref top); } catch { }
+                if (top <= 0f)
+                {
+                    try
+                    {
+                        var rt = it.Go.GetComponent<RectTransform>();
+                        if (rt != null)
+                        {
+                            Vector3 world = rt.TransformPoint(new Vector3(rt.rect.xMin, rt.rect.yMax, 0f));
+                            top = RectTransformUtility.WorldToScreenPoint(cam, world).y;
+                        }
+                    }
+                    catch { }
+                }
+                if (top <= 0f) continue;
+                screenY = top;
                 return true;
             }
         }
         catch { }
         return false;
+    }
+
+    private static void MaxVisibleTop(Transform t, Camera cam, ref float top)
+    {
+        if (t == null) return;
+        try { if (!t.gameObject.activeSelf) return; } catch { return; }
+        try
+        {
+            var gr = t.GetComponent<Graphic>();
+            if (gr != null && gr.color.a >= 0.05f)
+            {
+                var rt = t.GetComponent<RectTransform>();
+                if (rt != null)
+                {
+                    Vector3 w1 = rt.TransformPoint(new Vector3(rt.rect.xMin, rt.rect.yMax, 0f));
+                    Vector3 w2 = rt.TransformPoint(new Vector3(rt.rect.xMax, rt.rect.yMax, 0f));
+                    float y = Mathf.Max(RectTransformUtility.WorldToScreenPoint(cam, w1).y, RectTransformUtility.WorldToScreenPoint(cam, w2).y);
+                    if (y > top) top = y;
+                }
+            }
+        }
+        catch { }
+        int n = 0;
+        try { n = t.childCount; } catch { return; }
+        for (int i = 0; i < n; i++)
+        {
+            Transform ch = null;
+            try { ch = t.GetChild(i); } catch { }
+            if (ch != null) MaxVisibleTop(ch, cam, ref top);
+        }
     }
 
     private static void RequestReinject()
