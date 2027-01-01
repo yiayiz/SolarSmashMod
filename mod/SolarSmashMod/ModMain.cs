@@ -73,11 +73,13 @@ public class ModMain : MelonMod
     {
         try
         {
+            if (Instance != null && Instance.IsPointerOverUi(CurrentPointerPos())) return false;
             if (Runtime != null && Runtime.HasActive)
             {
                 Runtime.OnTap(__0);
                 return false;
             }
+            if (NativeBar.IsExpandSelected()) return false;
         }
         catch (Exception e)
         {
@@ -291,11 +293,23 @@ public class ModMain : MelonMod
         }
     }
 
+    private static Vector2 CurrentPointerPos()
+    {
+        try
+        {
+            if (Input.touchCount > 0) return Input.GetTouch(0).position;
+            var mp = Input.mousePosition;
+            return new Vector2(mp.x, mp.y);
+        }
+        catch { return new Vector2(-1f, -1f); }
+    }
+
     private bool IsPointerOverUi(Vector2 screenPos)
     {
         try
         {
             if (Ui != null && Ui.ContainsPointer(screenPos)) return true;
+            if (NativePicker.ContainsPointer(screenPos)) return true;
             var es = UnityEngine.EventSystems.EventSystem.current;
             if (es == null) return false;
             var ped = new UnityEngine.EventSystems.PointerEventData(es);

@@ -574,7 +574,7 @@ internal static class PlanetApi
         catch { return Quaternion.identity; }
     }
 
-    public static bool IceDamage(Vector3 pos, float range, float intensity, float amplitude, bool debris = true, float heatMultiplier = -1f)
+    public static bool IceDamage(Vector3 pos, float range, float intensity, float amplitude, bool debris = true, float heatMultiplier = -4f)
     {
         try
         {

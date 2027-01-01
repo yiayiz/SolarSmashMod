@@ -10,15 +10,18 @@ namespace SolarSmashMod;
 
 internal static class NativeTweaks
 {
-    internal static float LaserRange = -1f;
-    internal static float LaserIntensity = -1f;
-    internal static float LaserAmplitude = -1f;
+    internal static float LaserRange = 7.3f;
+    internal static float LaserIntensity = 2.5f;
+    internal static float LaserAmplitude = 1f;
+    internal static bool LaserDebris = false;
     private static bool _laserLogged;
     private static float _lastFreezeTick;
     private static bool _freezeLogged;
     private static float _lastFreezeLog;
     private static float _lastAntiLog;
     private static bool _antiLogged;
+    private static bool _scanLogged;
+    private const float FreezeTickInterval = 0.058f;
 
     private sealed class FxItem
     {
@@ -89,13 +92,13 @@ internal static class NativeTweaks
                 log?.Msg("[Native] patched Laser.Fire");
             }
 
-            var antiDmg = typeof(Antimatter).GetMethod("ApplyDamage", new[] { typeof(Vector3) });
-            if (antiDmg != null)
+            var wbDmg = typeof(WeaponBase).GetMethod("DamageArea", new[] { typeof(Vector3), typeof(float), typeof(float), typeof(bool), typeof(bool) });
+            if (wbDmg != null)
             {
-                harmony.Patch(antiDmg, prefix: new HarmonyMethod(self.GetMethod(nameof(AntimatterApplyDamagePrefix), flags)));
-                log?.Msg("[Native] patched Antimatter.ApplyDamage");
+                harmony.Patch(wbDmg, prefix: new HarmonyMethod(self.GetMethod(nameof(WeaponDamageAreaPrefix), flags)));
+                log?.Msg("[Native] patched WeaponBase.DamageArea");
             }
-            else log?.Warning("[Native] Antimatter.ApplyDamage not found");
+            else log?.Warning("[Native] WeaponBase.DamageArea not found");
         }
         catch (Exception e)
         {
@@ -104,8 +107,6 @@ internal static class NativeTweaks
 
         ScanLaser();
     }
-
-    private static bool _scanLogged;
 
     private static void ScanLaser()
     {
@@ -119,20 +120,6 @@ internal static class NativeTweaks
                 ModMain.Instance?.LoggerInstance.Msg($"[Native] Laser instances={n}");
             }
             if (arr == null) return;
-            for (int i = 0; i < arr.Length && i < 8; i++)
-            {
-                var l = arr[i];
-                if (l == null) continue;
-                string dn = "null";
-                try { if (l.data != null) dn = l.data.name; } catch { }
-                ModMain.Instance?.LoggerInstance.Msg($"[Native] Laser[{i}] name={l.name} data={dn} range={l.damageRange} intensity={l.damageIntensity} amp={l.amplitude} ball={l.ballDamage} debris={l.spawnDebris}");
-                if (LaserRange < 0f && l.damageRange > 0f)
-                {
-                    LaserRange = l.damageRange;
-                    LaserIntensity = l.damageIntensity;
-                    LaserAmplitude = l.amplitude;
-                }
-            }
         }
         catch (Exception e)
         {
@@ -146,12 +133,11 @@ internal static class NativeTweaks
         {
             if (_laserLogged) return;
             _laserLogged = true;
-            LaserRange = __instance.damageRange;
-            LaserIntensity = __instance.damageIntensity;
+            if (__instance.damageRange > 0.05f) LaserRange = __instance.damageRange;
+            if (__instance.damageIntensity > 0.01f) LaserIntensity = __instance.damageIntensity;
             LaserAmplitude = __instance.amplitude;
-            string dn = "null";
-            try { if (__instance.data != null) dn = __instance.data.name; } catch { }
-            ModMain.Instance?.LoggerInstance.Msg($"[Native] Laser.Fire captured: name={__instance.name} data={dn} range={LaserRange} intensity={LaserIntensity} amp={LaserAmplitude} debris={__instance.spawnDebris}");
+            LaserDebris = __instance.spawnDebris;
+            ModMain.Instance?.LoggerInstance.Msg($"[Native] Laser.Fire: range={__instance.damageRange} intensity={__instance.damageIntensity} amp={__instance.amplitude} debris={__instance.spawnDebris}");
         }
         catch { }
     }
@@ -162,9 +148,7 @@ internal static class NativeTweaks
         {
             if (_freezeLogged) return;
             _freezeLogged = true;
-            string dn = "null";
-            try { if (__instance.data != null) dn = __instance.data.name; } catch { }
-            ModMain.Instance?.LoggerInstance.Msg($"[Native] FreezeRay.Fire first: hit={hitPos} data={dn} range={__instance.damageRange} intensity={__instance.damageIntensity} amp={__instance.amplitude} debris={__instance.spawnDebris}");
+            ModMain.Instance?.LoggerInstance.Msg($"[Native] FreezeRay.Fire: hit={hitPos} range={__instance.damageRange} intensity={__instance.damageIntensity} amp={__instance.amplitude}");
         }
         catch { }
     }
@@ -174,25 +158,21 @@ internal static class NativeTweaks
         try
         {
             float now = Time.unscaledTime;
-            if (!_freezeLogged)
-            {
-                _freezeLogged = true;
-                ModMain.Instance?.LoggerInstance.Msg($"[Native] FreezeRay.DamageArea first: hit={hitPos} intensity={intensity} range={range} instRange={__instance.damageRange} instIntensity={__instance.damageIntensity} instAmp={__instance.amplitude}");
-            }
-            if (now - _lastFreezeTick >= 0.05f)
+            if (now - _lastFreezeTick >= FreezeTickInterval)
             {
                 _lastFreezeTick = now;
                 float r = LaserRange > 0f ? LaserRange : Mathf.Max(range, __instance.damageRange);
                 float it = LaserIntensity > 0f ? LaserIntensity : Mathf.Max(intensity, __instance.damageIntensity);
-                float a = LaserAmplitude > 0f ? LaserAmplitude : Mathf.Max(__instance.amplitude, 2.2f);
+                float a = LaserAmplitude > 0.05f ? LaserAmplitude : (__instance.amplitude > 0.05f ? __instance.amplitude : 1f);
+                bool db = LaserRange > 0f ? LaserDebris : false;
                 if (r <= 0.05f) r = 0.9f;
                 if (it <= 0.01f) it = 0.9f;
-                if (a <= 0.05f) a = 2.2f;
-                PlanetApi.IceDamage(hitPos, r, it, a, true);
-                if (now - _lastFreezeLog > 1.5f)
+                if (a <= 0.05f) a = 1f;
+                PlanetApi.IceDamage(hitPos, r * 0.55f, it * 0.2f, a, db, -8f);
+                if (now - _lastFreezeLog > 3f)
                 {
                     _lastFreezeLog = now;
-                    ModMain.Instance?.LoggerInstance.Msg($"[Native] FreezeRay ice tick: r={r:F2} i={it:F2} a={a:F2} mass={PlanetApi.GetMass():F3}");
+                    ModMain.Instance?.LoggerInstance.Msg($"[Native] FreezeRay ice tick: r={r * 0.55f:F2} i={it * 0.2f:F2} a={a:F2} debris={db} mass={PlanetApi.GetMass():F3}");
                 }
             }
             __result = true;
@@ -205,34 +185,52 @@ internal static class NativeTweaks
         }
     }
 
-    private static bool AntimatterApplyDamagePrefix(Antimatter __instance, Vector3 point)
+    private static bool WeaponDamageAreaPrefix(WeaponBase __instance, Vector3 hitPos, float intensity, float range, bool shockwave, bool checkShield, ref bool __result)
     {
         try
         {
-            float now = Time.unscaledTime;
-            if (!_antiLogged || now - _lastAntiLog > 1f)
+            if (__instance == null) return true;
+            var lt = __instance.GetType();
+            if (lt == typeof(Laser))
             {
-                _antiLogged = true;
-                _lastAntiLog = now;
-                ModMain.Instance?.LoggerInstance.Msg($"[Native] Antimatter.ApplyDamage point={point} range={__instance.damageRange} intensity={__instance.damageIntensity} amp={__instance.amplitude} ball={__instance.ballDamage} hp={__instance.hpDamage}");
+                if (range > 0.05f && intensity > 0.01f)
+                {
+                    LaserRange = range;
+                    LaserIntensity = intensity;
+                    LaserAmplitude = __instance.amplitude;
+                    LaserDebris = __instance.spawnDebris;
+                }
+                return true;
             }
-            float r = __instance.damageRange > 0.05f ? __instance.damageRange : 1.0f;
-            float it = __instance.damageIntensity > 0.01f ? __instance.damageIntensity : 1.0f;
-            float a = __instance.amplitude > 0.05f ? __instance.amplitude : 3.2f;
-            PlanetApi.IceDamage(point, r, it, a, true);
-            for (int i = 0; i < 6; i++)
+            if (lt == typeof(FreezeRay)) return true;
+            if (__instance is Antimatter)
             {
-                Vector3 d = UnityEngine.Random.onUnitSphere;
-                PlanetApi.IceDamage(point + d * (r * 0.45f), r * 0.7f, it, a * 0.8f, true);
+                float now = Time.unscaledTime;
+                if (!_antiLogged || now - _lastAntiLog > 2f)
+                {
+                    _antiLogged = true;
+                    _lastAntiLog = now;
+                    ModMain.Instance?.LoggerInstance.Msg($"[Native] Antimatter ice blast: range={range:F2} intensity={intensity:F2} amp={__instance.amplitude} mass={PlanetApi.GetMass():F1}");
+                }
+                float r = Mathf.Clamp(range, 0.5f, 8f);
+                float it = Mathf.Max(intensity, 0.5f);
+                float a = Mathf.Clamp(__instance.amplitude, 1f, 12f);
+                PlanetApi.IceDamage(hitPos, r, it, a, true, -6f);
+                for (int i = 0; i < 6; i++)
+                {
+                    Vector3 d = UnityEngine.Random.onUnitSphere;
+                    PlanetApi.IceDamage(hitPos + d * (r * 0.45f), r * 0.7f, it, a * 0.8f, true, -6f);
+                }
+                IceBurst(hitPos, r);
+                __result = true;
+                return false;
             }
-            IceBurst(point, r);
-            return false;
         }
         catch (Exception e)
         {
-            try { ModMain.Instance?.LoggerInstance.Error("[Native] Antimatter prefix: " + e.Message); } catch { }
-            return true;
+            try { ModMain.Instance?.LoggerInstance.Error("[Native] WeaponDamageArea prefix: " + e.Message); } catch { }
         }
+        return true;
     }
 
     internal static void IceBurst(Vector3 pos, float radius)
@@ -261,19 +259,8 @@ internal static class NativeTweaks
         catch { }
     }
 
-    private static float _scanTimer;
-
     internal static void Tick(float dt)
     {
-        if (LaserRange < 0f)
-        {
-            _scanTimer += dt;
-            if (_scanTimer >= 2f)
-            {
-                _scanTimer = 0f;
-                ScanLaser();
-            }
-        }
         for (int i = _fx.Count - 1; i >= 0; i--)
         {
             var f = _fx[i];

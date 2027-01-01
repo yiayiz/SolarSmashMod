@@ -43,6 +43,13 @@ internal static class NativePicker
     private static readonly List<Sprite> _frameCache = new List<Sprite>();
 
     public static bool IsVisible => _mode != ModeNone && _canvasGo != null && _canvasGo.activeSelf;
+
+    public static bool ContainsPointer(Vector2 screenPos)
+    {
+        if (_mode == ModeNone || _root == null || _canvasGo == null || !_canvasGo.activeSelf) return false;
+        try { return RectTransformUtility.RectangleContainsScreenPoint(_root, screenPos, null); }
+        catch { return false; }
+    }
     public static int Mode => _mode;
 
     public static void Toggle(int mode)
@@ -89,7 +96,7 @@ internal static class NativePicker
             Rebuild();
             _canvasGo.SetActive(true);
             Refresh();
-            try { ModMain.Instance?.LoggerInstance.Msg($"[Picker] show mode={mode}"); } catch { }
+            try { ModMain.Instance?.LoggerInstance.Msg($"[Picker] show mode={mode} barY={_barY:F1} sf={(_canvas != null ? _canvas.scaleFactor : 0f):F2} screen={Screen.width}x{Screen.height}"); } catch { }
         }
         catch (Exception e)
         {
@@ -391,7 +398,6 @@ internal static class NativePicker
                 try { ModMain.Instance?.LoggerInstance.Msg("[Picker] weapon=" + w); } catch { }
             }
             Refresh();
-            Hide();
         }
         catch { }
     }

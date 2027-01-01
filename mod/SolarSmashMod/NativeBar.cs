@@ -35,6 +35,18 @@ internal static class NativeBar
 
     public static bool IsInjected => _injected;
 
+    public static bool IsExpandSelected()
+    {
+        try
+        {
+            var sp = Il2CppParadyme.PlanetSmash.Controllers.WeaponController.selectedWeaponSpawner;
+            if (sp == null) return false;
+            string n = sp.WeaponName ?? "";
+            return n == IdExpandWeapons || n == IdExpandSpells;
+        }
+        catch { return false; }
+    }
+
     public static void Reset()
     {
         RemoveInjectedChildren();
@@ -115,9 +127,10 @@ internal static class NativeBar
             {
                 var it = _items[i];
                 if (it == null || it.Go == null) continue;
-                var rt = it.Go.transform as RectTransform;
+                RectTransform rt = null;
+                try { rt = it.Go.GetComponent<RectTransform>(); } catch { }
                 if (rt == null) continue;
-                Vector3 world = rt.TransformPoint(new Vector3(0f, rt.rect.yMax, 0f));
+                Vector3 world = rt.TransformPoint(new Vector3(rt.rect.xMin, rt.rect.yMax, 0f));
                 Vector2 sp = RectTransformUtility.WorldToScreenPoint(cam, world);
                 if (sp.y <= 0f) continue;
                 screenY = sp.y;
@@ -205,6 +218,7 @@ internal static class NativeBar
         _injected = true;
         ApplyWeaponGroupShift();
         log?.Msg($"[Native] injected {created} mod category buttons into {container.name}");
+
     }
 
     private static int SpawnButton(Transform container, UIToggleSetWeapon template, WeaponSpawner templateSpawner, string id, string label, Sprite sprite)
@@ -356,11 +370,13 @@ internal static class NativeBar
             if (n == IdExpandWeapons)
             {
                 if (selected) NativePicker.Toggle(1);
+                else if (NativePicker.Mode == 1) { NativePicker.Hide(); ModMain.Instance?.CancelModWeapons(true); }
                 return true;
             }
             if (n == IdExpandSpells)
             {
                 if (selected) NativePicker.Toggle(2);
+                else if (NativePicker.Mode == 2) { NativePicker.Hide(); ModMain.Instance?.CancelModWeapons(true); }
                 return true;
             }
             if (!n.StartsWith("ModW_") && !n.StartsWith("ModS_")) return false;
