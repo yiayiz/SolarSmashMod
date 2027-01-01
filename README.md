@@ -1,199 +1,198 @@
-# Solar Smash Mod — 新武器与魔法扩展
+# Solar Smash Mod — Weapons & Magic Expansion
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![release](https://img.shields.io/github/v/release/yiayiz/SolarSmashMod?label=release&sort=semver)](https://github.com/yiayiz/SolarSmashMod/releases) [![license](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE) ![platform](https://img.shields.io/badge/platform-Android-green) ![language](https://img.shields.io/badge/language-C%23%2097.3%25%20%7C%20Python%202.7%25-blue) [![code size](https://img.shields.io/github/languages/code-size/yiayiz/SolarSmashMod?label=code%20size)](https://github.com/yiayiz/SolarSmashMod) [![last commit](https://img.shields.io/github/last-commit/yiayiz/SolarSmashMod?label=last%20commit)](https://github.com/yiayiz/SolarSmashMod/commits/main)
 
-一个面向 Android 版《Solar Smash》的非官方粉丝 Mod（基于 LemonLoader / MelonLoader + C# 编写），通过游戏自身的 IL2CPP 接口新增 **7 个武器** 和 **48 个魔法**。新武器与新魔法以游戏自带武器栏的「两层结构」呈现：在太空船（Spaceships）分类里原生 `Wildcard / Haywire / Ironclad` 后面多出 **扩展武器** 与 **魔法** 两个图标，点一下就在上方展开对应的 7 种武器 / 每页 24 个法术格子（图标 + 中文名，可翻页），同时保留可拖动的 Mod 面板作为第二入口。
+**English** | [中文](README.zh-CN.md)
 
-> 当前版本：**v1.5.0（第六版）** —— 修复大量法术「只有特效、没有伤害」的问题（原来多数法术的伤害笔刷只有星球半径的 6%~9%，比一个体素还小，几乎挖不动星球；现在统一保证每次命中都在星球上留下可见的熔融坑并真实削减质量）；魔法列表改为分页（每页 3 排 24 个，格子下方有「上一页 / 下一页」两个小按钮，左上角面板的 MAGIC 页同样分页）；新增 16 个参考《暗黑破坏神 2 / 3 / 4》的法术（冰封球、新星、火墙、充能弹、冰尖柱、剧毒新星、骨矛、祝福之锤、天堂之拳、火山、龙卷风、奥术洪流、黑洞、天堂之怒、球状闪电、骨风暴），法术总数达到 48 个（正好 2 页）。
+An unofficial fan-made mod for the Android version of *Solar Smash*, written in C# and loaded through LemonLoader / MelonLoader. It adds **7 new weapons** and **48 magic spells** on top of the game's own IL2CPP API. The new weapons and spells follow the game's own two-level weapon bar: in the Spaceships category two extra icons — **扩展武器 (extra weapons)** and **魔法 (magic)** — appear right after the vanilla `Wildcard / Haywire / Ironclad`, and tapping one opens the matching 7 weapon / 24 spell tiles per page above the bar (icons + Chinese names, with paging). The draggable mod panel remains as a second entry point.
+
+> Current version: **v1.5.0** — fixes the many spells that looked like pure visuals with no damage (most spell brushes were only 6–9% of the planet radius, smaller than a single voxel, so they barely scratched the planet; every hit now leaves a visible molten crater and really reduces planet mass). The spell list is now paged: 3 rows × 8 columns = 24 spells per page, with small **上一页 / 下一页** (prev / next) buttons under the grid, and the panel's MAGIC page pages the same way. 16 new spells inspired by *Diablo 2 / 3 / 4* were added (Frozen Orb, Nova, Fire Wall, Charged Bolt, Glacial Spike, Poison Nova, Bone Spear, Blessed Hammer, Fist of the Heavens, Volcano, Tornado, Arcane Torrent, Black Hole, Heaven's Fury, Ball Lightning, Bone Storm), bringing the total to 48 spells (exactly 2 pages).
+
+## Features
+
+Once you enter planet mode there are two ways to use the mod, and both work at the same time:
+
+1. **The game's own weapon bar (two levels)**: switch to the **Spaceships** category — right after the vanilla `Wildcard / Haywire / Ironclad` there are two extra buttons: **扩展武器** (blue grid icon) and **魔法** (purple sparkle icon). Tapping "扩展武器" pops up 7 weapon tiles directly above the native weapon row (one row of 7, separated by a thin gap); tapping "魔法" pops up the spell grid (8 columns × 3 rows = 24 per page, 2 pages, with 上一页 / 下一页 buttons and a `1 / 2` page indicator below the grid). On the unfolded fold screen (landscape) the picker sits at the bottom centre so it stays clear of the planet. Tapping the same entry again collapses it, and it auto-closes when you switch vanilla category, pick a vanilla weapon or reset the planet. The selected tile is highlighted in gold and stays in sync with the top-left panel.
+2. **The top-left MOD panel**: drag the title bar to move it, `OFF` cancels the active mod weapon, `收起 / 展开` collapses the panel, and the panel has `武器 WEAPONS` and `魔法 MAGIC` tabs (the active page is rebuilt on every tab switch; includes the droplet's `HITS` and `SPEED` controls).
+
+### WEAPONS (7)
+
+| Name | Effect |
+| --- | --- |
+| **Super Ice Ray** | Hold on the planet to aim; a thin light-blue ray charges for 5 seconds and then shatters the planet (releasing early loses the charge) |
+| **Devour Whale** | Tap the planet to summon a realistic baleen whale: it stays outside the planet's surface (the snout only touches it), opens its lower jaw (a separate jaw mesh rotating around a hinge, with a dark mouth cavity) on the approach, lunges and snaps it shut; every bite leaves a curved row of upper/lower tooth pits plus a deep centre, and tears 3–5 planet-coloured chunks that fly into its mouth. It leaves once it is full (or the planet is nearly gone) |
+| **Dual-Vector Foil** | Tap the planet to launch a foil; it unfolds and flattens the whole planet (including Earth's shell, clouds and atmosphere), turning it into a 2D disc made from a live planet snapshot. **The 2D picture stays on screen**; after a short hold the planet's mass is zeroed and the completion screen pops up directly (the disc neither shrinks nor disappears). Resetting the planet restores everything |
+| **Trisolaris Droplet** | Tap the planet to launch a droplet that pierces back and forth; after every exit it changes trajectory. HITS (1–100, default 20) and SPEED (0.25–3.0x) are configurable in the panel |
+| **Death Star** | Tap the planet to charge and fire a red superlaser beam that cuts through the planet; repeatable |
+| **Photoid Spike** | Tap the planet; after a 10-second countdown a black spike with orange stripes slams into the planet, which shatters into debris and drops straight to 0% |
+| **4D Slice** | Tap the planet to cut it with 16 purple lines, then turn its image into a spinning purple 4D hypercube (outer cube textured with the planet snapshot, inner cube translucent purple + purple edges) that shrinks and fades away, destroying the planet to 0% with no leftovers |
+
+### MAGIC (48)
+
+> Since v1.3.0 every spell carves its own destruction pattern (no longer one generic round blast) and has distinct visuals: lightning spells leave long jagged cracks, Frost Ring / Death Ripple leave ring pits, Smite a cross, Starburst / Frost Nova a starburst, Arcane Explosion a spiral, Hellfire a 3×3 grid, Acid Burst / Poison Cloud scattered shallow pits, Dragon Breath / Sunray sweeping grooves, Meteor Shower craters with ejecta rims, and so on. The 7 projectile spells (Pyroblast, Chaos Bolt, Shadow Bolt, Lava Burst, Smite, Magic Arrow, Ice Bolt) also differ in projectile shape, trajectory (erratic / high arc / light pillar / dart / ice crystal) and impact effects.
 >
-> 中文 | [English](README.en.md)
+> Since v1.5.0 every spell's damage brush is guaranteed to be larger than a voxel (small brushes are scaled up to 19–25% of the planet radius with deeper removal), so each cast leaves a visible molten crater and really reduces planet mass (about 1–6% per cast, more for the big spells) instead of being pure visuals.
 
-## 功能
+**The 8 base spells inspired by *Heroes of Might and Magic III***
 
-进入星球模式后有两种使用方式，二者同时存在：
-
-1. **游戏自带的武器栏（两层结构）**：切到 **Spaceships 太空船** 分类，原生 `Wildcard / Haywire / Ironclad` 后面并排多了两个按钮 —— **扩展武器**（蓝色格子图标）和 **魔法**（紫色星芒图标）。点「扩展武器」会在原生武器行正上方弹出 7 个武器格子（一行 7 列，与武器行只留一条窄缝），点「魔法」弹出法术格子（每页 8 列 × 3 行 = 24 个，共 2 页，格子下方有「上一页 / 下一页」和页码 `1 / 2`）；再点一次同一个入口按钮收起，切换原生分类 / 选择原生武器 / 重置星球时自动收起。选中的格子会金色高亮，并与左上角面板的状态同步。折叠屏展开（横屏）时选择条改为贴在屏幕底部中央，不再挡住星球。
-2. **左上角 MOD 菜单面板**：按住标题栏可拖动，`OFF` 取消 Mod 武器，`收起 / 展开` 折叠面板，面板内有 `武器 WEAPONS` 与 `魔法 MAGIC` 两个标签（每次切换标签都会重建该页内容，含水滴的撞击次数 `HITS` 与速度 `SPEED` 配置）。
-
-### WEAPONS 武器（7 个）
-
-| 名称 | 效果 |
+| Name | Effect |
 | --- | --- |
-| **Super Ice Ray** 超级冰射线 | 按住星球瞄准，细浅蓝射线蓄力 5 秒后星球炸裂粉碎（中途松手会掉蓄力）；蓄力时留下点状深坑 |
-| **Devour Whale** 吞噬鲸鱼 | 点击星球召唤写实长须鲸，在星球表面外贴近（吻部只碰到表面，不再插进星球内部），靠近时张开下颌（单独的下颌网格绕铰链旋转 + 口腔内壁）、扑上去咬合闭嘴，每次咬下在星球表面留下一排上/下牙弧形的多块咬痕，并撕下 3~5 块星球碎块飞进嘴里消失；直到吃饱（或星球快毁）后离开（v1.3.0 加入嘴部动作与碎块） |
-| **Dual-Vector Foil** 二向箔 | 点击星球发射二向箔，展开后把星球（含地球外壳、云层、大气）整体压扁，画面变成用星球实时快照做的二维圆盘；**二维画面会一直保持显示**，短暂停留后直接把星球质量归零并弹出结算画面（平面不收缩、不消失）；重置星球后完整恢复 |
-| **Trisolaris Droplet** 三体水滴 | 点击星球发射水滴，在星球两侧来回穿透冲撞，每次穿出后都会改变轨道；面板内可调撞击次数（1~100，默认 20）与速度（0.25~3.0x） |
-| **Death Star** 死星 | 点击星球后充能并发射红色死亡射线，穿透并切割星球，可重复发射 |
-| **Photoid Spike** 光粒钉 | 点击星球后倒计时 10 秒，黑色带橙色条纹的钉子从远处高速撞向星球，命中后星球爆炸成碎片、直接 0% 毁灭 |
-| **4D Slice** 四维切割 | 点击星球后用 16 条紫色线条切割星球，随后把星球画面变成一个旋转的紫色四维超立方体（外立方体贴星球快照、内立方体半透明紫 + 紫色棱线），之后逐渐旋转缩小消失，星球 0% 毁灭且不再出现 |
+| **Fireball** | A fireball falls from the sky and explodes at the tapped location |
+| **Lightning Bolt** | A jagged lightning bolt strikes the planet |
+| **Chain Lightning** | Lightning chains across 6 targets on the surface |
+| **Meteor Shower** | 8 meteors strike random spots in succession |
+| **Inferno** | Expanding fire ring plus 6 fireballs flying out and landing to burn |
+| **Frost Ring** | An ice ring expands from the impact point |
+| **Death Ripple** | A purple death ripple expands across the planet |
+| **Armageddon** | 10 random sky strikes (fire + lightning) followed by a large blast |
 
-### MAGIC 魔法（48 个）
+**The 12 World of Warcraft-inspired spells (merged into MAGIC, no separate tab)**
 
-> v1.3.0 起每个法术都有各自的星球破坏痕迹（不再是一律的圆形爆炸坑）与差异化特效，例如：闪电系是细长锯齿裂缝、寒冰环/死亡波纹是环形坑、惩击是十字坑、星爆/冰霜新星是星芒、奥术是螺旋坑、地狱火是 3×3 网格、酸液/毒云是散点浅坑、龙息/日光射线是扫过的沟槽、陨石是带溅射环的陨石坑等；7 个飞行法术（炎爆术、混乱箭、暗影箭、熔岩爆裂、惩击、魔法箭、寒冰箭）的弹体形状、飞行轨迹（曲折 / 高抛 / 光柱 / 飞镖 / 冰晶）与命中特效也各不相同。
->
-> v1.5.0 起所有法术的伤害笔刷都保证大于一个体素（小笔刷统一放大到星球半径的 19%~25%，并提高破坏深度），每次施放都会在星球表面留下可见的熔融坑并真实削减星球质量（一次施放约削减 1%~6%，大法术更多），不再出现「只有特效、没有破坏力」的情况。
-
-**参考《英雄无敌 3》的 8 个基础法术**
-
-| 名称 | 效果 |
+| Name | Effect |
 | --- | --- |
-| **Fireball** 火球术 | 火球从天而降砸向点击位置并爆炸 |
-| **Lightning Bolt** 闪电术 | 一道锯齿闪电劈落，范围伤害 |
-| **Chain Lightning** 连锁闪电 | 闪电在星球表面连续跳跃 6 个目标 |
-| **Meteor Shower** 陨石雨 | 连续 8 颗陨石随机砸向星球 |
-| **Inferno** 地狱烈焰 | 火环扩散 + 6 个向外飞散的火球依次砸落燃烧 |
-| **Frost Ring** 寒冰环 | 冰环从落点扩散，沿途造成伤害 |
-| **Death Ripple** 死亡波纹 | 紫色死亡波纹从落点扩散，范围伤害 |
-| **Armageddon** 末日审判 | 10 次随机天罚（火焰 + 闪电）轰炸全星球，最后大范围爆发 |
+| **Pyroblast** | A huge fireball falls from the sky and leaves a large field of orange embers |
+| **Chaos Bolt** | A green chaos bolt with a purple-tinged burst |
+| **Shadow Bolt** | A dark purple shadow bolt |
+| **Lava Burst** | An orange-red lava ball explodes, splashing 8 lava sparks |
+| **Smite** | A golden pillar of holy light drops straight down with a golden burst |
+| **Frost Nova** | A double ice-blue ring expands while 12 ice spikes rise from the impact point |
+| **Blizzard** | 16 ice shards fall from the sky onto the planet one after another |
+| **Arcane Explosion** | Three tilted, spinning purple arcane rings forming a 3D arcane sphere |
+| **Hellfire** | 12 green fel fire pillars in staggered inner/outer rings burning in waves |
+| **Holy Nova** | 12 radial golden rays plus 8 rising pillars of light |
+| **Consecration** | Pulsing golden ground disc + 8 standing golden pillars + a single ring for sustained damage |
+| **Thunderstorm** | 8 lightning bolts strike random spots, ending with a large thunder blast |
 
-**魔兽世界风格 12 个（已并入 MAGIC，不再单独分页）**
+**12 new spells inspired by *Heroes of Might and Magic III* and *Might and Magic 6/7/8/9***
 
-| 名称 | 效果 |
+| Name | Effect |
 | --- | --- |
-| **Pyroblast** 炎爆术 | 大火球从天而降，爆炸后留下大片橙色余烬 |
-| **Chaos Bolt** 混乱箭 | 绿色混沌箭矢（带紫色混色爆发） |
-| **Shadow Bolt** 暗影箭 | 暗紫色暗影箭矢 |
-| **Lava Burst** 熔岩爆裂 | 橙红熔岩球爆炸，溅出 8 处熔岩火花 |
-| **Smite** 惩击 | 金色圣光从天垂直落下，带光柱和金色爆发 |
-| **Frost Nova** 冰霜新星 | 冰蓝色双层冰环扩散 + 12 根冰锥从落点竖起 |
-| **Blizzard** 暴风雪 | 16 片冰晶从天而降依次砸在星球表面 |
-| **Arcane Explosion** 奥术爆炸 | 3 个倾斜旋转的紫色奥术环组成 3D 奥术球 |
-| **Hellfire** 地狱火 | 内外双圈共 12 道交错的绿色邪能火柱波浪式燃烧 |
-| **Holy Nova** 神圣新星 | 12 条径向金色光线 + 8 根升起的光柱 |
-| **Consecration** 奉献 | 金色地面发光圆盘脉动 + 8 根立地金柱 + 单环，持续伤害 |
-| **Thunderstorm** 雷暴 | 连续 8 道闪电随机劈向星球，最后大范围雷爆 |
+| **Magic Arrow** | A pink-purple magic arrow falls from the sky and explodes on impact |
+| **Ice Bolt** | An ice-blue bolt hits and bursts into frost |
+| **Implosion** | Purple energy implodes inward at the impact point, then bursts outward |
+| **Dark Fire** | 5 dark-red fireballs spiral down from the sky and burst on landing, leaving a double ring and embers |
+| **Starburst** | Blue-white starlight radiates outward from the impact point |
+| **Dragon Breath** | 12 bursts of orange-red dragon breath sweep across the surface |
+| **Rock Blast** | 7 rocks fall from the sky and hammer the planet in succession |
+| **Acid Burst** | 12 acid globs splash in arcs onto the target plus 6 bubbling acid orbs |
+| **Poison Cloud** | A yellow-green poison cloud covers the impact point and deals damage over time |
+| **Sunray** | A golden pillar of sunlight strikes straight down with an expanding halo |
+| **Death Blossom** | 12 petals spiral open into a flower-like multi-stage burst |
+| **Mass Distortion** | A dark distortion sphere plus purple distortion ripples expand in several waves |
 
-**新增 12 个（参考《英雄无敌 3》《魔法门 6/7/8/9》）**
+**The 16 spells inspired by *Diablo 2 / 3 / 4* (new in v1.5.0, 48 total)**
 
-| 名称 | 效果 |
+| Spell | Effect |
 | --- | --- |
-| **Magic Arrow** 魔法箭 | 粉紫色魔法箭矢从天而降，命中处小范围爆炸 |
-| **Ice Bolt** 寒冰箭 | 冰蓝色箭矢命中后冻结爆裂，溅出冰屑 |
-| **Implosion** 内爆 | 紫色能量向落点内聚，随后内爆扩散 |
-| **Dark Fire** 黑暗之火 | 5 个暗红火球从天空螺旋下落，落地爆裂并留下双环与余烬 |
-| **Starburst** 星光爆发 | 蓝白色星光从落点向外放射爆发 |
-| **Dragon Breath** 龙息 | 12 段橙红色龙息扫过星球表面 |
-| **Rock Blast** 落石 | 7 块岩石从天而降连续砸击星球 |
-| **Acid Burst** 酸液喷发 | 12 个酸液球抛物线飞溅到落点 + 6 个冒泡酸球 |
-| **Poison Cloud** 毒云 | 黄绿色毒云笼罩落点并持续伤害 |
-| **Sunray** 日光射线 | 金色光柱从天垂直轰击，带光晕扩散 |
-| **Death Blossom** 死亡之花 | 12 片花瓣旋转螺旋绽开成花状多段爆发 |
-| **Mass Distortion** 质量扭曲 | 暗色扭曲球体 + 紫色扭曲波纹以落点为中心多轮扩散 |
+| **Frozen Orb** | An ice orb falls from the sky and shatters into 12 ice shards flying outward (D2 / D3 / D4 Sorceress) |
+| **Nova** | A blue-white lightning ring with 10 spinning lightning rays expands outward (D2 Sorceress) |
+| **Fire Wall** | 10 fire pillars form a wall of fire burning across the surface (D2 / D4 Sorceress) |
+| **Charged Bolt** | 12 small lightning bolts strike in sequence, each exploding on impact (D2 / D3 Sorceress) |
+| **Glacial Spike** | 7 ice spikes erupt from the target point and burst into an ice ring (D2 Sorceress) |
+| **Poison Nova** | A green poison ring with 8 bubbling poison orbs expanding outward (D2 Necromancer) |
+| **Bone Spear** | A giant bone spear stabs down from the sky, leaving a long groove and cross crack (D2 / D4 Necromancer) |
+| **Blessed Hammer** | 6 golden war hammers orbit the target point (D2 Paladin) |
+| **Fist of the Heavens** | A sky lightning strike plus 8 holy bolts scattering outward (D2 Paladin) |
+| **Volcano** | A volcano cone rises at the target and erupts 6 fireballs around it (D2 Druid) |
+| **Tornado** | 3 spinning twisters sweep back and forth across the surface (D2 / D4 Druid) |
+| **Arcane Torrent** | 10 purple arcane orbs rain down one after another (D3 Wizard) |
+| **Black Hole** | A black singularity pulls in rings then bursts into a crater + spiral + ring pit (D3 Wizard) |
+| **Heaven's Fury** | 6 beams of holy light strike in sequence around the target (D3 Crusader) |
+| **Ball Lightning** | 3 electric balls orbit and crawl across the surface, discharging continuously (D4 Sorcerer) |
+| **Bone Storm** | 16 bone blades spin around the target into a bone storm (D4 Necromancer) |
 
-**参考《暗黑破坏神 2 / 3 / 4》的 16 个（v1.5.0 新增，总数 48 个）**
+### Misc
 
-| 名称 | 效果 |
-| --- | --- |
-| **Frozen Orb** 冰封球 | 冰球从天而降砸落，炸开后向四周射出 12 片冰晶（D2 / D3 / D4 法师） |
-| **Nova** 新星 | 蓝白色闪电环 + 10 条旋转闪电射线向外扩散（D2 法师） |
-| **Fire Wall** 火墙 | 10 根火柱排成一道火墙横贯星球表面燃烧（D2 / D4 法师） |
-| **Charged Bolt** 充能弹 | 12 道小型闪电弹依次劈落，每发落地小范围炸裂（D2 / D3 法师） |
-| **Glacial Spike** 冰尖柱 | 7 根冰柱从落点刺出并炸成冰环（D2 法师） |
-| **Poison Nova** 剧毒新星 | 绿色毒环 + 8 个冒泡毒球环绕扩散（D2 死灵法师） |
-| **Bone Spear** 骨矛 | 巨大骨矛从天空刺入星球表面，留下长沟与十字裂坑（D2 / D4 死灵法师） |
-| **Blessed Hammer** 祝福之锤 | 6 把金色战锤绕落点旋转盘旋（D2 圣骑士） |
-| **Fist of the Heavens** 天堂之拳 | 天雷劈落 + 8 个圣光弹四散（D2 圣骑士） |
-| **Volcano** 火山 | 落点隆起火山口并连续喷出 6 个火球砸向四周（D2 德鲁伊） |
-| **Tornado** 龙卷风 | 3 道旋转龙卷风在星球表面来回横扫（D2 / D4 德鲁伊） |
-| **Arcane Torrent** 奥术洪流 | 10 个紫色奥术球依次从天而降连砸（D3 秘术师） |
-| **Black Hole** 黑洞 | 黑色奇点吸拢光环后爆发，留下大坑 + 螺旋 + 环坑（D3 秘术师） |
-| **Heaven's Fury** 天堂之怒 | 6 道天光柱依次轰击落点四周（D3 圣教军） |
-| **Ball Lightning** 球状闪电 | 3 个电球在星球表面盘旋游走持续放电（D4 法师） |
-| **Bone Storm** 骨风暴 | 16 片骨刃绕落点高速旋转形成骨风暴（D4 死灵法师） |
+- Destroying a planet (mass below 25%) with a mod weapon automatically triggers the game's original planet completion screen.
+- Selecting any vanilla weapon cancels the active mod weapon and closes the picker strip; resetting the planet cleans up all mod effects and restores the planet (including the renderers hidden by Dual-Vector Foil / 4D Slice).
+- Chinese text: at startup the mod builds a TMP font asset dynamically from the system font `/system/fonts/NotoSansCJK-Regular.ttc`; the mod panel, the injected entry buttons and the picker tiles all use it. The status line stays in English.
+- The two injected entry buttons follow the visibility of the vanilla category buttons and are maintained automatically across category switches and planet resets (scale, Chinese label and icon); they are re-injected if the game rebuilds its weapon list.
 
-### 其他
-
-- 用 Mod 武器把星球打到毁灭（质量低于 25%）后，会自动弹出游戏原本的星球结算界面。
-- 直接点原版武器栏里的任意武器会自动取消 Mod 武器并收起弹出选择条；重置星球会清理所有 Mod 特效并恢复星球状态（包括二向箔 / 四维切割隐藏的星球渲染）。
-- 中文显示：Mod 启动时从系统字体 `/system/fonts/NotoSansCJK-Regular.ttc` 动态生成 TMP 字体资源，Mod 面板、注入到原生武器栏的入口按钮和弹出选择条的文字都使用该字体；状态栏提示仍为英文。
-- 注入的两个入口按钮会跟随原生分类按钮显隐，在切换分类、重置星球后自动维持（缩放、中文名与图标），如果游戏重建了武器列表会自动重新注入。
-
-## 目录结构
+## Repository layout
 
 ```
-mod/SolarSmashMod/          Mod 源码（C# / .NET 8）
-  ModMain.cs                入口、Harmony 补丁、输入分发、生命周期回调
-  ModUi.cs                  可拖动面板 UI（WEAPONS / MAGIC 两标签动态重建、中文标签、CJK 字体）
-  NativeBar.cs              原生武器栏两层入口（扩展武器 / 魔法 两个按钮 + 维持/重注入）
-  NativePicker.cs           弹出式选择条（7 武器 1×7 / 32 法术 4×8 格子，高亮与面板同步）
-  Patterns.cs               星球表面破坏痕迹模板（陨石坑 / 锯齿裂缝 / 环形 / 双环 / 星芒 / 螺旋 / 网格 / 十字 / 蛛网 / 散点 / 扫带 / 咬痕弧）
-  IconGen.cs                程序化图标 Sprite（含扩展/魔法入口图标与选择格边框）与星球贴图回退
-  Weapons.cs                7 个武器 + 32 个法术 + 特效 + 结算画面触发
-  PlanetApi.cs              游戏 API 封装（体素伤害、星球信息、网格/材质/光束/快照工具）
-  AssetModels.cs            嵌入模型与贴图加载（SMOD 网格格式）
-  SolarSmashMod.csproj      工程文件
-  Refs.props                编译引用（本地生成的 interop 程序集 + MelonLoader 运行库）
+mod/SolarSmashMod/          Mod source (C# / .NET 8)
+  ModMain.cs                Entry point, Harmony patches, input dispatch, lifecycle callbacks
+  ModUi.cs                  Draggable panel UI (WEAPONS / MAGIC tabs rebuilt on switch, Chinese labels, CJK font)
+  NativeBar.cs              Two-level native bar entries (extra weapons / magic buttons + maintain/re-inject)
+  NativePicker.cs           Popup picker strip (7 weapons 1×7 / 32 spells 4×8 tiles, selection synced with the panel)
+  Patterns.cs               Surface destruction templates (crater / jagged crack / ring / double ring / star / spiral / grid / cross / web / scatter / band / bite arc)
+  IconGen.cs                Procedural icon sprites (incl. entry icons and picker frame) and fallback planet texture
+  Weapons.cs                7 weapons + 32 spells + effects + completion trigger
+  PlanetApi.cs              Game API wrappers (voxel damage, planet info, mesh/material/beam/snapshot helpers)
+  AssetModels.cs            Embedded model & texture loader (SMOD mesh format)
+  SolarSmashMod.csproj      Project file
+  Refs.props                Compile references (locally generated interop assemblies + MelonLoader runtime)
 assets/
-  whale.mesh.gz             鲸鱼网格（来自 CC0 模型，已简化）
-  whale_tex.jpg             鲸鱼贴图（来自 CC0 模型）
+  whale.mesh.gz             Whale mesh (simplified from a CC0 model)
+  whale_tex.jpg             Whale texture (from the same CC0 model)
 tools/
-  glb2modmesh.py            GLB → SMOD 网格转换脚本
-README.md / README.en.md
-DISCLAIMER.md               免责声明（请务必阅读）
-NOTICE.md                   第三方组件与素材声明
-LICENSE                     MIT（仅覆盖本仓库自有源码）
+  glb2modmesh.py            GLB → SMOD mesh converter
+README.md / README.zh-CN.md
+DISCLAIMER.md               Disclaimer (please read)
+NOTICE.md                   Third-party components and assets
+LICENSE                     MIT (covers only the source code in this repository)
 ```
 
-## 构建
+## Build
 
-本仓库**只包含 Mod 源码**，不包含游戏本体、游戏资源、APK 或任何反编译产物。要编译 Mod，需要你自行准备：
+This repository contains **mod source code only** — no game, no game assets, no APK and no decompiled output. To build it you need:
 
-1. **.NET 8 SDK**。
-2. **游戏 interop 程序集**：用 LemonLoader / MelonLoader 在你自己的《Solar Smash》游戏副本上首次运行时，会在手机上自动生成 IL2CPP interop 程序集（`Il2CppInterop` 生成的 `Assembly-CSharp.dll`、`UnityEngine.*.dll` 等）。把这些 DLL 拷贝到本仓库的 `build/InteropAssemblies/`。
-3. **MelonLoader 运行库**：把 MelonLoader 的 `net6/` 目录（含 `MelonLoader.dll`、`0Harmony.dll`、`Il2CppInterop.*.dll` 等）放到本仓库的 `melon_data/MelonLoader/net6/`。
+1. **.NET 8 SDK**.
+2. **Game interop assemblies**: the first run of LemonLoader / MelonLoader on your own copy of *Solar Smash* generates the IL2CPP interop assemblies on the phone (`Assembly-CSharp.dll`, `UnityEngine.*.dll`, etc. produced by Il2CppInterop). Copy those DLLs into `build/InteropAssemblies/`.
+3. **MelonLoader runtime**: put the MelonLoader `net6/` folder (`MelonLoader.dll`, `0Harmony.dll`, `Il2CppInterop.*.dll`, …) into `melon_data/MelonLoader/net6/`.
 
-然后编译：
+Then build:
 
 ```bash
 cd mod/SolarSmashMod
 dotnet build -c Release
 ```
 
-产物：`mod/SolarSmashMod/bin/Release/SolarSmashModWeapons.dll`。
+Output: `mod/SolarSmashMod/bin/Release/SolarSmashModWeapons.dll`.
 
-### 可选模型素材
+### Optional model assets
 
-- 仓库自带 `assets/whale.mesh.gz` 与 `assets/whale_tex.jpg`（CC0 鲸鱼模型，构建时会自动嵌入）。
-- 死星模型因第三方许可原因**未包含在仓库中**；缺少 `assets/deathstar.mesh.gz` 时构建仍会成功，游戏内死星会回退为程序化拼出的简易模型。若要使用高精度死星模型，请自行获取有合法授权的 GLB 模型并转换：
+- `assets/whale.mesh.gz` and `assets/whale_tex.jpg` (CC0 whale model) are included and embedded automatically.
+- The Death Star mesh is **not included** for third-party licensing reasons. Without `assets/deathstar.mesh.gz` the build still succeeds and the in-game Death Star falls back to a simple procedural model. To use a high-detail Death Star, supply a GLB model you have the right to use and convert it:
 
 ```bash
-python tools/glb2modmesh.py <输出目录> <whale.glb> [deathstar.glb]
-# 例如：python tools/glb2modmesh.py assets whale.glb deathstar.glb
+python tools/glb2modmesh.py <outdir> <whale.glb> [deathstar.glb]
+# e.g. python tools/glb2modmesh.py assets whale.glb deathstar.glb
 ```
 
-脚本会把模型简化、归一化并打包成 `*.mesh.gz`（`SMOD` 格式），然后重新运行 `dotnet build` 即可嵌入。
+The script simplifies, normalizes and packs the model into `*.mesh.gz` (`SMOD` format); re-run `dotnet build` afterwards to embed it.
 
-## 安装
+## Install
 
-1. 用 LemonLoader（MelonLoader 的 Android 分支）处理**你自己合法拥有的**《Solar Smash》副本，得到可加载 Mod 的游戏（具体步骤见 LemonLoader 官方说明）。
-2. 把编译好的 `SolarSmashModWeapons.dll` 放到手机的：
-   `/storage/emulated/0/MelonLoader/<你的游戏包名>/Mods/`
-3. 启动游戏并进入星球模式：左上角出现 **MOD 菜单** 面板、Spaceships 分类出现「扩展武器」「魔法」两个图标即加载成功。
-4. 日志位置：`/storage/emulated/0/MelonLoader/<你的游戏包名>/MelonLoader/Logs/`（其中 `[Completion]`、`[Foil] snapshot ok/failed`、`[4D] snapshot ok/failed`、`[Native] injected ...`、`[Picker] show mode=...`、`[Ui] tab=...` 可用于排查结算画面、二向箔、四维切割、原生武器栏注入与面板标签切换）。
+1. Patch **your own legally owned copy** of *Solar Smash* with LemonLoader (Android port of MelonLoader) — see the official LemonLoader instructions.
+2. Copy `SolarSmashModWeapons.dll` to `/storage/emulated/0/MelonLoader/<your game package>/Mods/` on the phone.
+3. Launch the game and enter planet mode: the **MOD panel** at the top-left and the two extra 「扩展武器」「魔法」 icons in the Spaceships category mean it loaded.
+4. Logs: `/storage/emulated/0/MelonLoader/<your game package>/MelonLoader/Logs/` (`[Completion]`, `[Foil] snapshot ok/failed`, `[4D] snapshot ok/failed`, `[Native] injected ...`, `[Picker] show mode=...` and `[Ui] tab=...` help debug the completion screen, foil, 4D slice, native bar injection and panel tab switching).
 
-## 版本历史
+## Version history
 
-每个版本的说明见 [Releases](../../releases)，下面按版本顺序（从旧到新）列出：
+See [Releases](../../releases) for each version's notes, listed here in version order (oldest first):
 
-| 版本 | 主要更新 | 下载 |
+| Version | Highlights | Download |
 | --- | --- | --- |
-| [v1.0.0（第一版）](https://github.com/yiayiz/SolarSmashMod/releases/tag/v1.0.0) | 首个版本：Solar Smash 2.7.6 可共存改版 + LemonLoader / MelonLoader + C# Mod；5 个新武器（超级冰射线、吞噬鲸鱼、二向箔、三体水滴、死星）与新分类；启动加速、商店弹窗修复 | 仅源码 / 版本记录（不分发 APK） |
-| [v1.1.0（第二版）](https://github.com/yiayiz/SolarSmashMod/releases/tag/v1.1.0) | MAGIC 魔法分类（8 个法术）；星球毁灭后触发游戏结算画面；可拖动紧凑面板；水滴变轨；二向箔二维化；更细的冰射线、新鲸鱼模型 | 仅源码 |
-| [v1.2.0（第三版）](https://github.com/yiayiz/SolarSmashMod/releases/tag/v1.2.0) | 原生武器栏嵌入（7 个分类共 39 个按钮，带图标和中文名）；中文界面；32 个魔法；二向箔 / 4D 切割修复；光粒钉、4D 切割；鲸鱼放大调亮；闪光特效重做 | 仅源码 |
-| [v1.3.0（第四版）](https://github.com/yiayiz/SolarSmashMod/releases/tag/v1.3.0) | 原生武器栏改为两层结构（Spaceships 分类在 Wildcard / Haywire / Ironclad 后加「扩展武器」「魔法」两个入口，点击弹出 7 武器 / 32 法术选择条）；Mod 面板标签页每次切换动态重建；7 个飞行法术的弹体、弹道与特效各不相同；32 个法术 + 7 个武器各自的星球破坏痕迹（锯齿裂缝 / 环形坑 / 十字 / 星芒 / 螺旋 / 网格 / 蛛网 / 散点 / 扫带 / 咬痕弧等）；二向箔二维画面保持显示直到结算画面；吞噬鲸鱼下颌开合咬合动作 + 多块弧形咬痕 + 碎块飞入嘴中 | 仅源码 |
-| [v1.4.0（第五版）](https://github.com/yiayiz/SolarSmashMod/releases/tag/v1.4.0) | 原生武器栏（分类标签行 + 武器行）整体下移，选择条紧贴原生武器行上方展开；图标中文名放大；二向箔改为快照圆盘交叉淡入替换三维星球、二维平面静止不晃 + 金环脉动；吞噬鲸鱼在星球表面外咬合；重做 8 个魔法特效（奥术三环球、地狱烈焰火球雨、地狱火双圈交错火柱、暗影烈焰螺旋陨落火球、神圣新星径向光线、奉献金盘光柱、酸液飞溅、死亡花瓣螺旋绽开） | 仅源码 |
-| [v1.5.0（第六版）](https://github.com/yiayiz/SolarSmashMod/releases/tag/v1.5.0)（最新） | 修复多数法术伤害笔刷小于体素导致「只有特效没有破坏力」的问题（所有法术每次命中都会留下可见熔融坑并削减质量）；魔法选择条与面板 MAGIC 页改为分页（每页 3 排 24 个 + 上一页/下一页）；新增 16 个《暗黑破坏神 2/3/4》风格法术（冰封球、新星、火墙、充能弹、冰尖柱、剧毒新星、骨矛、祝福之锤、天堂之拳、火山、龙卷风、奥术洪流、黑洞、天堂之怒、球状闪电、骨风暴），总数 48 个 | 仅源码 |
+| [v1.0.0](https://github.com/yiayiz/SolarSmashMod/releases/tag/v1.0.0) | First version: co-existing modded Solar Smash 2.7.6 + LemonLoader / MelonLoader + C# mod; 5 new weapons (Super Ice Ray, Devour Whale, Dual-Vector Foil, Trisolaris Droplet, Death Star) and a new category; faster startup and shop dialog fix | Source only / release notes (no APK distributed) |
+| [v1.1.0](https://github.com/yiayiz/SolarSmashMod/releases/tag/v1.1.0) | MAGIC category (8 spells); triggers the game's planet completion screen; draggable compact panel; droplet re-aiming; two-dimensional foil; thinner ice ray, new whale model | Source only |
+| [v1.2.0](https://github.com/yiayiz/SolarSmashMod/releases/tag/v1.2.0) | Native weapon bar embedding (39 buttons in 7 categories with icons and Chinese names); Chinese UI; 32 spells; foil / 4D slice fixes; Photoid Spike and 4D Slice; bigger, brighter whale; reworked flash effects | Source only |
+| [v1.3.0](https://github.com/yiayiz/SolarSmashMod/releases/tag/v1.3.0) | Two-level native weapon bar (extra weapons / magic entries after Wildcard / Haywire / Ironclad in Spaceships that open a 7-weapon / 32-spell picker strip); mod panel tabs rebuilt on every switch; distinct projectile shapes, trajectories and effects for the 7 projectile spells; unique destruction patterns for all 32 spells and 7 weapons (jagged cracks, ring pits, crosses, starbursts, spirals, grids, webs, scatter, sweeping bands, bite arcs, …); Dual-Vector Foil keeps its 2D picture until the completion dialog; Devour Whale jaw animation, multi-chunk bite marks and chunks flying into its mouth | Source only |
+| [v1.4.0](https://github.com/yiayiz/SolarSmashMod/releases/tag/v1.4.0) | Native weapon bar shifted down with the picker opening right above it; larger Chinese icon labels; Dual-Vector Foil cross-fades its snapshot disc in and holds a still 2D plane with a pulsing golden ring; Devour Whale bites outside the planet surface; 8 spell effects reworked for stronger visual differences | Source only |
+| [v1.5.0](https://github.com/yiayiz/SolarSmashMod/releases/tag/v1.5.0) (latest) | Fixed most spells having damage brushes smaller than a voxel (pure visuals, no destruction) — every hit now leaves a visible molten crater and reduces mass; paged spell picker and panel MAGIC page (3 rows × 24 per page with prev/next buttons); 16 new *Diablo 2/3/4*-inspired spells (48 total) | Source only |
 
-## 免责声明（摘要）
+## Disclaimer (summary)
 
-- 本项目是**非官方粉丝作品**，与《Solar Smash》的开发商 Paradyme Games 没有任何关联，也未获其认可或授权。
-- 本仓库**不包含**《Solar Smash》的游戏本体、美术/音频资源、APK、反编译代码或修改后的游戏二进制文件；游戏及其全部素材、商标和代码版权归 Paradyme Games 及其关联方所有。
-- 使用本 Mod 需要你自行合法拥有该游戏；修改游戏客户端可能违反游戏的服务条款，并可能导致存档损坏、账号问题或设备异常，**一切风险由使用者自行承担**。
-- 本项目仅供学习交流与个人非商业使用；**禁止**商业使用、**禁止**二次分发修改后的游戏 APK 或包含游戏资源的整合包。
-- 文中出现的“三体 / 水滴 / 二向箔 / 光粒”“死星”“英雄无敌 3 / 魔法门”“魔兽世界”等名称仅用于描述玩法与致敬相关作品，其相关知识产权归各自权利人所有；本仓库不包含这些作品的任何官方素材。
+- This is an **unofficial fan project**, not affiliated with, endorsed by, or authorized by Paradyme Games.
+- This repository **does not contain** the *Solar Smash* game, its art/audio assets, any APK, decompiled code, or modified game binaries. The game and all of its assets, trademarks and code are the property of Paradyme Games and its affiliates.
+- You must own a legitimate copy of the game to use this mod. Modifying a game client may violate its terms of service and may damage saves or cause other issues — **you use it entirely at your own risk**.
+- For learning, personal and non-commercial use only. **Do not** use commercially and **do not** redistribute modified APKs or bundles containing game assets.
+- Names such as "Three-Body / Droplet / Dual-Vector Foil", "Death Star", "Heroes of Might and Magic III / Might and Magic" and "World of Warcraft" are used only to describe gameplay and pay tribute to those works; all related intellectual property belongs to their respective owners. No official assets from those works are included.
 
-完整条款见 [DISCLAIMER.md](DISCLAIMER.md)，第三方组件与素材许可见 [NOTICE.md](NOTICE.md)。
+See [DISCLAIMER.md](DISCLAIMER.md) for the full terms and [NOTICE.md](NOTICE.md) for third-party components and assets.
 
-## 许可证
+## License
 
-本仓库中由作者编写的源代码以 [MIT License](LICENSE) 发布。该许可**不适用于**《Solar Smash》游戏本身、任何游戏资源或第三方素材（详见 [NOTICE.md](NOTICE.md)）。
+Source code written by the author is released under the [MIT License](LICENSE). That license **does not** cover *Solar Smash* itself, any game assets, or third-party assets (see [NOTICE.md](NOTICE.md)).
