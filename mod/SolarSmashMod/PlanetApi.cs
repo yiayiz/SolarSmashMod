@@ -574,6 +574,229 @@ internal static class PlanetApi
         catch { return Quaternion.identity; }
     }
 
+    public static bool IceDamage(Vector3 pos, float range, float intensity, float amplitude, bool debris = true, float heatMultiplier = -1f)
+    {
+        try
+        {
+            var vox = FindVoxel();
+            if (vox == null) return false;
+            vox.RemoveTerrainReducedHeat(pos, range, intensity, amplitude, debris, heatMultiplier);
+            return true;
+        }
+        catch { return false; }
+    }
+
+    private static Mesh[] _rockMeshes;
+
+    public static Mesh GetRockMesh(int variant)
+    {
+        try
+        {
+            if (_rockMeshes == null)
+            {
+                _rockMeshes = new Mesh[4];
+                for (int v = 0; v < 4; v++) _rockMeshes[v] = BuildRockMesh(v * 7919 + 131);
+            }
+            return _rockMeshes[((variant % 4) + 4) % 4];
+        }
+        catch { return null; }
+    }
+
+    private static Mesh BuildRockMesh(int seed)
+    {
+        try
+        {
+            float t = (1f + Mathf.Sqrt(5f)) * 0.5f;
+            var ico = new[]
+            {
+                new Vector3(-1f, t, 0f), new Vector3(1f, t, 0f), new Vector3(-1f, -t, 0f), new Vector3(1f, -t, 0f),
+                new Vector3(0f, -1f, t), new Vector3(0f, 1f, t), new Vector3(0f, -1f, -t), new Vector3(0f, 1f, -t),
+                new Vector3(t, 0f, -1f), new Vector3(t, 0f, 1f), new Vector3(-t, 0f, -1f), new Vector3(-t, 0f, 1f),
+            };
+            for (int i = 0; i < ico.Length; i++) ico[i] = ico[i].normalized;
+            var faces = new[]
+            {
+                0,11,5, 0,5,1, 0,1,7, 0,7,10, 0,10,11,
+                1,5,9, 5,11,4, 11,10,2, 10,7,6, 7,1,8,
+                3,9,4, 3,4,2, 3,2,6, 3,6,8, 3,8,9,
+                4,9,5, 2,4,11, 6,2,10, 8,6,7, 9,8,1,
+            };
+            var rnd = new System.Random(seed);
+            var sx = 0.78f + (float)rnd.NextDouble() * 0.5f;
+            var sy = 0.72f + (float)rnd.NextDouble() * 0.5f;
+            var sz = 0.78f + (float)rnd.NextDouble() * 0.5f;
+            var verts = new List<Vector3>();
+            var tris = new List<int>();
+            var cache = new Dictionary<long, int>();
+            int Idx(Vector3 p)
+            {
+                long key = ((long)Mathf.RoundToInt(p.x * 997f) << 42) ^ ((long)Mathf.RoundToInt(p.y * 997f) << 21) ^ (long)Mathf.RoundToInt(p.z * 997f);
+                if (cache.TryGetValue(key, out int idx)) return idx;
+                float rj = 0.72f + (float)rnd.NextDouble() * 0.5f;
+                var q = new Vector3(p.x * sx, p.y * sy, p.z * sz) * rj;
+                int n = verts.Count;
+                verts.Add(q);
+                cache[key] = n;
+                return n;
+            }
+            for (int f = 0; f < faces.Length; f += 3)
+            {
+                Vector3 a = ico[faces[f]], b = ico[faces[f + 1]], c = ico[faces[f + 2]];
+                Vector3 ab = (a + b).normalized, bc = (b + c).normalized, ca = (c + a).normalized;
+                Vector3[] tri =
+                {
+                    a, ab, ca,
+                    ab, b, bc,
+                    ca, bc, c,
+                    ab, bc, ca,
+                };
+                for (int k = 0; k < tri.Length; k += 3)
+                {
+                    int i0 = Idx(tri[k]), i1 = Idx(tri[k + 1]), i2 = Idx(tri[k + 2]);
+                    tris.Add(i0); tris.Add(i1); tris.Add(i2);
+                }
+            }
+            var mesh = new Mesh();
+            mesh.name = "SolarSmashMod_Rock";
+            mesh.vertices = verts.ToArray();
+            mesh.triangles = tris.ToArray();
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+            return mesh;
+        }
+        catch { return null; }
+    }
+
+    private static Mesh _arrowMesh;
+
+    public static Mesh GetArrowMesh()
+    {
+        try
+        {
+            if (_arrowMesh != null) return _arrowMesh;
+            var verts = new List<Vector3>();
+            var tris = new List<int>();
+            void Tri(Vector3 a, Vector3 b, Vector3 c)
+            {
+                int i = verts.Count;
+                verts.Add(a); verts.Add(b); verts.Add(c);
+                tris.Add(i); tris.Add(i + 1); tris.Add(i + 2);
+            }
+            const int seg = 8;
+            // shaft: z from -0.5 to 0.24, radius 0.05
+            for (int i = 0; i < seg; i++)
+            {
+                float a0 = i / (float)seg * Mathf.PI * 2f;
+                float a1 = (i + 1) / (float)seg * Mathf.PI * 2f;
+                Vector3 p0 = new Vector3(Mathf.Cos(a0) * 0.05f, Mathf.Sin(a0) * 0.05f, 0f);
+                Vector3 p1 = new Vector3(Mathf.Cos(a1) * 0.05f, Mathf.Sin(a1) * 0.05f, 0f);
+                Vector3 q0 = p0 + Vector3.forward * 0.24f;
+                Vector3 q1 = p1 + Vector3.forward * 0.24f;
+                Vector3 r0 = p0 - Vector3.forward * 0.5f;
+                Vector3 r1 = p1 - Vector3.forward * 0.5f;
+                Tri(r0, r1, q1); Tri(r0, q1, q0);
+                // arrowhead: cone from z=0.24 (r=0.13) to tip z=0.62
+                Vector3 h0 = new Vector3(p0.x * 2.6f, p0.y * 2.6f, 0.24f);
+                Vector3 h1 = new Vector3(p1.x * 2.6f, p1.y * 2.6f, 0.24f);
+                Vector3 tip = new Vector3(0f, 0f, 0.64f);
+                Tri(h0, h1, tip);
+                // head base ring to shaft
+                Tri(q0, q1, h1); Tri(q0, h1, h0);
+            }
+            // fletching: 3 fins
+            for (int f = 0; f < 3; f++)
+            {
+                float ang = f / 3f * Mathf.PI * 2f;
+                Vector3 dir = new Vector3(Mathf.Cos(ang), Mathf.Sin(ang), 0f);
+                Vector3 side = new Vector3(-Mathf.Sin(ang), Mathf.Cos(ang), 0f) * 0.014f;
+                Vector3 a0 = dir * 0.045f + Vector3.back * 0.50f;
+                Vector3 a1 = dir * 0.17f + Vector3.back * 0.30f;
+                Vector3 a2 = dir * 0.17f + Vector3.back * 0.22f;
+                Vector3 a3 = dir * 0.045f + Vector3.back * 0.20f;
+                Tri(a0 - side, a1 - side, a1 + side); Tri(a0 - side, a1 + side, a0 + side);
+                Tri(a1 - side, a2 - side, a2 + side); Tri(a1 - side, a2 + side, a1 + side);
+                Tri(a2 - side, a3 - side, a3 + side); Tri(a2 - side, a3 + side, a2 + side);
+            }
+            var mesh = new Mesh();
+            mesh.name = "SolarSmashMod_Arrow";
+            mesh.vertices = verts.ToArray();
+            mesh.triangles = tris.ToArray();
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+            _arrowMesh = mesh;
+            return _arrowMesh;
+        }
+        catch { return null; }
+    }
+
+    public static GameObject CreateArrow(Transform parent, Color color, float lengthScale)
+    {
+        try
+        {
+            var go = new GameObject("Mod_Arrow");
+            if (parent != null) go.transform.SetParent(parent, true);
+            var mesh = GetArrowMesh();
+            if (mesh == null) return null;
+            var mf = go.AddComponent<MeshFilter>();
+            mf.mesh = mesh;
+            var mr = go.AddComponent<MeshRenderer>();
+            try { mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; } catch { }
+            try { mr.receiveShadows = false; } catch { }
+            Material mat = MakeLitMat(color, null, 0.45f, 0.15f);
+            if (mat == null) mat = MakeMat(color);
+            if (mat != null) mr.material = mat;
+            go.transform.localScale = new Vector3(lengthScale, lengthScale, lengthScale);
+            return go;
+        }
+        catch { return null; }
+    }
+
+    public static GameObject CreateRock(Transform parent, int variant, Color color, Vector3 scale)
+    {
+        try
+        {
+            var go = new GameObject("Mod_Rock");
+            if (parent != null) go.transform.SetParent(parent, true);
+            var mesh = GetRockMesh(variant);
+            if (mesh == null) return null;
+            var mf = go.AddComponent<MeshFilter>();
+            mf.mesh = mesh;
+            var mr = go.AddComponent<MeshRenderer>();
+            try { mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; } catch { }
+            try { mr.receiveShadows = false; } catch { }
+            Material mat = MakeLitMat(color, null, 0.12f, 0f);
+            if (mat == null) mat = MakeMat(color);
+            if (mat != null) mr.material = mat;
+            go.transform.localScale = scale;
+            return go;
+        }
+        catch { return null; }
+    }
+
+    public static GameObject CreateTexturedQuad(Transform parent, string name, Texture2D tex, Color tint, Vector3 pos, float size, bool additive = false)
+    {
+        try
+        {
+            var go = new GameObject(name);
+            if (parent != null) go.transform.SetParent(parent, true);
+            try { go.transform.position = pos; } catch { }
+            var mesh = BuildQuadMesh();
+            if (mesh != null)
+            {
+                var mf = go.AddComponent<MeshFilter>();
+                mf.mesh = mesh;
+            }
+            var mr = go.AddComponent<MeshRenderer>();
+            try { mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; } catch { }
+            try { mr.receiveShadows = false; } catch { }
+            Material mat = MakeTexturedMat(tint, tex);
+            if (mat != null) mr.material = mat;
+            go.transform.localScale = new Vector3(size, size, size);
+            return go;
+        }
+        catch { return null; }
+    }
+
     public static void Destroy(UnityEngine.Object o)
     {
         if (o == null) return;

@@ -7,7 +7,7 @@ using UnityEngine.UI;
 using Il2CppParadyme.PlanetSmash.Controllers;
 using Il2CppParadyme.Tween;
 
-[assembly: MelonInfo(typeof(SolarSmashMod.ModMain), "Solar Smash Mod: New Weapons", "1.5.0", "Stuart")]
+[assembly: MelonInfo(typeof(SolarSmashMod.ModMain), "Solar Smash Mod: New Weapons", "1.6.0", "Stuart")]
 [assembly: MelonGame]
 
 namespace SolarSmashMod;
@@ -64,6 +64,9 @@ public class ModMain : MelonMod
             Instance?.LoggerInstance.Msg("Patched PlanetController.ResetPlanet.");
         }
         else Instance?.LoggerInstance.Warning("PlanetController.ResetPlanet not found.");
+
+        try { NativeTweaks.Patch(harmony); }
+        catch (Exception e) { Instance?.LoggerInstance.Error("NativeTweaks patch error: " + e.Message); }
     }
 
     private static bool SpawnWeaponPrefix(Vector3 __0, bool __1)
@@ -270,6 +273,7 @@ public class ModMain : MelonMod
             if ((pointerDown || pointerJustDown) && !overUi)
                 onPlanet = TryGetWorldHit(screenPos, out worldHit);
 
+            try { NativeTweaks.Tick(dt); } catch { }
             if (!paused)
                 Runtime.Update(dt, pointerDown && !overUi, pointerJustDown && !overUi, onPlanet, worldHit);
             Ui.RefreshIfNeeded(Runtime);

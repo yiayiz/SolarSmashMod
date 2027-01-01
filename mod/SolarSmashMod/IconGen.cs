@@ -22,6 +22,9 @@ internal static class IconGen
         Orb = 11,
         Grid = 12,
         Magic = 13,
+        IceBeam = 14,
+        DeathStar = 15,
+        PurpleLaser = 16,
     }
 
     private static readonly Dictionary<string, Sprite> _cache = new Dictionary<string, Sprite>();
@@ -90,18 +93,66 @@ internal static class IconGen
             }
             case Glyph.Whale:
             {
-                float ex = u / 0.55f, ey = (v + 0.08f) / 0.3f;
-                bool body = ex * ex + ey * ey < 1f;
-                bool tail = v > 0.05f && v < 0.55f && u > 0.35f && u < 0.78f && Mathf.Abs(v - 0.35f) < (0.8f - u) * 0.75f;
-                bool eye = Mathf.Sqrt((u + 0.3f) * (u + 0.3f) + (v - 0.02f) * (v - 0.02f)) < 0.06f;
+                // whale facing left: rounded body, V-shaped fluke on the right, small dorsal fin, eye
+                float bx = (u + 0.14f) / 0.54f, by = (v + 0.05f) / 0.30f;
+                float body = bx * bx + by * by;
+                bool inBody = body < 1f;
+                float jaw = (u + 0.30f) * (u + 0.30f) + (v - 0.12f) * (v - 0.12f);
+                bool inHead = jaw < 0.14f;
+                bool inTail = false;
+                if (u > 0.34f && u < 0.80f)
+                {
+                    float t = Mathf.InverseLerp(0.34f, 0.80f, u);
+                    float av = Mathf.Abs(v - 0.01f);
+                    float inner = Mathf.Lerp(0.015f, 0.085f, t);
+                    float outer = Mathf.Lerp(0.06f, 0.33f, t);
+                    inTail = av > inner && av < outer;
+                }
+                bool fin = u > -0.22f && u < 0.14f && v > 0.19f && v < 0.44f && Mathf.Abs(u + 0.04f) < (0.44f - v) * 0.9f;
+                bool eye = Mathf.Sqrt((u + 0.44f) * (u + 0.44f) + (v - 0.02f) * (v - 0.02f)) < 0.055f;
                 if (eye) return 0f;
-                return (body || tail) ? 1f : 0f;
+                return (inBody || inHead || inTail || fin) ? 1f : 0f;
+            }
+            case Glyph.IceBeam:
+            {
+                float d = Mathf.Abs(u * 0.62f - v * 0.78f);
+                float seg = Mathf.Abs(u * 0.78f + v * 0.62f);
+                if (d < 0.09f && seg < 0.58f) return 1f;
+                float su = u + 0.40f, sv = v + 0.42f;
+                float r = Mathf.Sqrt(su * su + sv * sv);
+                if (r < 0.07f) return 1f;
+                bool a1 = Mathf.Abs(sv) < 0.045f && Mathf.Abs(su) < 0.24f;
+                bool a2 = Mathf.Abs(su * 0.866f - sv * 0.5f) < 0.045f && Mathf.Abs(su) < 0.22f && Mathf.Abs(sv) < 0.2f;
+                bool a3 = Mathf.Abs(su * 0.866f + sv * 0.5f) < 0.045f && Mathf.Abs(su) < 0.22f && Mathf.Abs(sv) < 0.2f;
+                return (a1 || a2 || a3) ? 1f : 0f;
+            }
+            case Glyph.DeathStar:
+            {
+                float r = Mathf.Sqrt(u * u + v * v);
+                if (r > 0.54f) return 0f;
+                bool trench = Mathf.Abs(v + 0.02f) < 0.035f && Mathf.Abs(u) > 0.16f;
+                float dx = u - 0.14f, dy = v - 0.16f;
+                bool dish = Mathf.Sqrt(dx * dx + dy * dy) < 0.155f;
+                bool dishCore = Mathf.Sqrt(dx * dx + dy * dy) < 0.055f;
+                if (dishCore) return 1f;
+                if (trench || dish) return 0f;
+                return 1f;
+            }
+            case Glyph.PurpleLaser:
+            {
+                bool bar = Mathf.Abs(u) < 0.13f;
+                float r = Mathf.Sqrt(u * u + v * v);
+                bool ring = Mathf.Abs(r - 0.46f) < 0.07f && Mathf.Abs(u) > 0.18f;
+                bool cap = Mathf.Abs(v - 0.72f) < 0.06f && Mathf.Abs(u) < 0.34f;
+                return (bar || ring || cap) ? 1f : 0f;
             }
             case Glyph.Card:
             {
                 float d = Mathf.Abs(u) + Mathf.Abs(v);
-                bool outer = d < 0.6f && d > 0.12f;
-                return outer ? 1f : 0f;
+                bool outer = d < 0.62f && d > 0.46f;
+                float m = Mathf.Max(Mathf.Abs(u), Mathf.Abs(v));
+                bool inner = m < 0.22f && m > 0.12f;
+                return (outer || inner) ? 1f : 0f;
             }
             case Glyph.Ring:
             {
@@ -229,6 +280,63 @@ internal static class IconGen
         });
     }
 
+    private static Texture2D _snowTex;
+
+    public static Texture2D SnowflakeTexture()
+    {
+        if (_snowTex != null) return _snowTex;
+        const int N = 128;
+        var tex = new Texture2D(N, N, TextureFormat.RGBA32, false);
+        var px = new Color[N * N];
+        for (int y = 0; y < N; y++)
+        {
+            for (int x = 0; x < N; x++)
+            {
+                float u = (x + 0.5f) / N * 2f - 1f;
+                float v = (y + 0.5f) / N * 2f - 1f;
+                float d = 10f;
+                for (int i = 0; i < 6; i++)
+                {
+                    float ang = i / 6f * Mathf.PI * 2f;
+                    float ax = Mathf.Cos(ang), ay = Mathf.Sin(ang);
+                    d = Mathf.Min(d, SegDist(u, v, 0f, 0f, ax * 0.86f, ay * 0.86f));
+                    for (int b = 0; b < 2; b++)
+                    {
+                        float t = b == 0 ? 0.38f : 0.62f;
+                        float bx = ax * t, by = ay * t;
+                        for (int sgn = -1; sgn <= 1; sgn += 2)
+                        {
+                            float ba = ang + sgn * Mathf.PI / 3f;
+                            float bl = (b == 0 ? 0.26f : 0.18f);
+                            d = Mathf.Min(d, SegDist(u, v, bx, by, bx + Mathf.Cos(ba) * bl, by + Mathf.Sin(ba) * bl));
+                        }
+                    }
+                }
+                float center = Mathf.Sqrt(u * u + v * v);
+                if (center < 0.09f) d = 0f;
+                float a = Mathf.Clamp01((0.062f - d) / 0.03f);
+                float glow = Mathf.Clamp01(1f - center * 0.9f) * 0.12f;
+                px[y * N + x] = new Color(1f, 1f, 1f, Mathf.Clamp01(a + glow));
+            }
+        }
+        tex.SetPixels(px);
+        tex.Apply();
+        try { tex.wrapMode = TextureWrapMode.Clamp; } catch { }
+        try { tex.filterMode = FilterMode.Bilinear; } catch { }
+        _snowTex = tex;
+        return _snowTex;
+    }
+
+    private static float SegDist(float px, float py, float ax, float ay, float bx, float by)
+    {
+        float vx = bx - ax, vy = by - ay;
+        float wx = px - ax, wy = py - ay;
+        float len2 = vx * vx + vy * vy;
+        float t = len2 > 1e-6f ? Mathf.Clamp01((wx * vx + wy * vy) / len2) : 0f;
+        float dx = px - (ax + vx * t), dy = py - (ay + vy * t);
+        return Mathf.Sqrt(dx * dx + dy * dy);
+    }
+
     private static Sprite _frameIdle;
     private static Sprite _frameSel;
 
@@ -274,13 +382,14 @@ internal static class IconGen
     {
         switch (w)
         {
-            case CustomWeapon.IceRay: return Make(C(0.35f, 0.75f, 1f), C(0.05f, 0.22f, 0.5f), C(0.85f, 0.97f, 1f), Glyph.Beam);
-            case CustomWeapon.Whale: return Make(C(0.28f, 0.48f, 0.72f), C(0.06f, 0.15f, 0.32f), C(0.9f, 0.96f, 1f), Glyph.Whale);
+            case CustomWeapon.IceRay: return Make(C(0.35f, 0.75f, 1f), C(0.05f, 0.22f, 0.5f), C(0.9f, 0.98f, 1f), Glyph.IceBeam);
+            case CustomWeapon.Whale: return Make(C(0.28f, 0.48f, 0.72f), C(0.06f, 0.15f, 0.32f), C(0.92f, 0.97f, 1f), Glyph.Whale);
             case CustomWeapon.Foil: return Make(C(1f, 0.82f, 0.32f), C(0.42f, 0.26f, 0.05f), C(1f, 0.98f, 0.85f), Glyph.Card);
-            case CustomWeapon.Droplet: return Make(C(0.35f, 0.85f, 0.95f), C(0.05f, 0.25f, 0.42f), C(0.9f, 1f, 1f), Glyph.Drop);
-            case CustomWeapon.DeathStar: return Make(C(0.35f, 0.42f, 0.35f), C(0.08f, 0.1f, 0.08f), C(1f, 0.3f, 0.25f), Glyph.Ring);
+            case CustomWeapon.Droplet: return Make(C(0.35f, 0.85f, 0.95f), C(0.05f, 0.25f, 0.42f), C(0.92f, 1f, 1f), Glyph.Drop);
+            case CustomWeapon.DeathStar: return Make(C(0.4f, 0.46f, 0.42f), C(0.08f, 0.1f, 0.09f), C(0.95f, 0.97f, 0.95f), Glyph.DeathStar);
             case CustomWeapon.Spike: return Make(C(0.95f, 0.45f, 0.08f), C(0.12f, 0.08f, 0.06f), C(1f, 0.65f, 0.2f), Glyph.Spike);
             case CustomWeapon.Slice4D: return Make(C(0.72f, 0.38f, 1f), C(0.2f, 0.06f, 0.42f), C(0.95f, 0.88f, 1f), Glyph.Cube);
+            case CustomWeapon.PurpleLaser: return Make(C(0.62f, 0.3f, 1f), C(0.14f, 0.04f, 0.34f), C(0.96f, 0.86f, 1f), Glyph.PurpleLaser);
             default: return Make(C(0.5f, 0.5f, 0.5f), C(0.2f, 0.2f, 0.2f), C(0.9f, 0.9f, 0.9f), Glyph.Orb);
         }
     }

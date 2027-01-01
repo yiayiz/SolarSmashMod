@@ -47,7 +47,11 @@ internal static class NativePicker
 
     public static void Toggle(int mode)
     {
-        if (_mode == mode) Hide();
+        if (_mode == mode)
+        {
+            Hide();
+            try { ModMain.Instance?.CancelModWeapons(true); } catch { }
+        }
         else Show(mode);
     }
 
@@ -387,6 +391,7 @@ internal static class NativePicker
                 try { ModMain.Instance?.LoggerInstance.Msg("[Picker] weapon=" + w); } catch { }
             }
             Refresh();
+            Hide();
         }
         catch { }
     }

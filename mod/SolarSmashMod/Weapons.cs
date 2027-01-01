@@ -15,6 +15,7 @@ internal enum CustomWeapon
     DeathStar = 5,
     Spike = 6,
     Slice4D = 7,
+    PurpleLaser = 8,
 }
 
 internal enum MagicSpell
@@ -76,8 +77,22 @@ internal sealed class WeaponRuntime
     public MagicSpell ActiveSpell = MagicSpell.None;
     public int DropletCount = 20;
     public float DropletSpeed = 1.0f;
-    public string Status = "";
     public float LastTapTime = -10f;
+
+    private string _status = "";
+    public string Status
+    {
+        get => _status;
+        set
+        {
+            _status = value ?? "";
+            if (IsCast && _manager != null) _manager._status = _status;
+        }
+    }
+
+    internal bool IsCast;
+    private WeaponRuntime _manager;
+    private readonly List<WeaponRuntime> _casts = new List<WeaponRuntime>();
 
     public bool HasActive => Active != CustomWeapon.None || ActiveSpell != MagicSpell.None;
 
@@ -128,8 +143,8 @@ internal sealed class WeaponRuntime
         catch { }
     }
 
-    public bool HasSpawnedObjects => _fxRootGo != null || _whaleRoot != null || _foilRoot != null || _dropRoot != null || _dsRoot != null
-        || _spellProj != null || _foilDiscGo != null || _snapCamGo != null || _meteorGos != null || _spikeRoot != null || _sliceRoot != null;
+    public bool HasSpawnedObjects => _casts.Count > 0 || _fxRootGo != null || _whaleRoot != null || _foilRoot != null || _dropRoot != null || _dsRoot != null
+        || _spellProj != null || _foilDiscGo != null || _snapCamGo != null || _meteorGos != null || _spikeRoot != null || _sliceRoot != null || _plBeam != null || _plChargeLine != null;
 
     private Transform FxRoot
     {
@@ -154,7 +169,7 @@ internal sealed class WeaponRuntime
     {
         try
         {
-            CleanupAll(true);
+            if (Active == CustomWeapon.IceRay && w != CustomWeapon.IceRay) StopIce();
             Active = w;
             ActiveSpell = MagicSpell.None;
             Status = WeaponIntro(w);
@@ -174,6 +189,7 @@ internal sealed class WeaponRuntime
             case CustomWeapon.DeathStar: return "Death Star: tap planet to fire the beam";
             case CustomWeapon.Spike: return "Photoid Spike: tap planet, impact in 10s";
             case CustomWeapon.Slice4D: return "4D Slice: tap planet to slice into 4D space";
+            case CustomWeapon.PurpleLaser: return "Purple Laser: tap planet, beam strikes in 10s";
             default: return "";
         }
     }
@@ -182,7 +198,7 @@ internal sealed class WeaponRuntime
     {
         try
         {
-            CleanupAll(true);
+            if (Active == CustomWeapon.IceRay) StopIce();
             Active = CustomWeapon.None;
             ActiveSpell = s;
             Status = SpellIntro(s);
@@ -283,6 +299,16 @@ internal sealed class WeaponRuntime
 
     private void CleanupAll(bool restorePlanet)
     {
+        for (int i = _casts.Count - 1; i >= 0; i--)
+        {
+            try { _casts[i].CleanupSelf(restorePlanet); } catch { }
+        }
+        _casts.Clear();
+        CleanupSelf(restorePlanet);
+    }
+
+    private void CleanupSelf(bool restorePlanet)
+    {
         HideIceBeam();
         if (_iceImpact != null) { PlanetApi.Destroy(_iceImpact); _iceImpact = null; }
         _iceCharge = 0f;
@@ -296,6 +322,7 @@ internal sealed class WeaponRuntime
         CleanupSpike();
         CleanupSlice4D(restorePlanet);
         CleanupSpell();
+        CleanupPurpleLaser();
 
         try
         {
@@ -323,10 +350,68 @@ internal sealed class WeaponRuntime
         catch { }
     }
 
+    private WeaponRuntime NewCast()
+    {
+        var c = new WeaponRuntime();
+        c.IsCast = true;
+        c._manager = this;
+        c.DropletCount = DropletCount;
+        c.DropletSpeed = DropletSpeed;
+        _casts.Add(c);
+        return c;
+    }
+
+    private void RemoveCast(WeaponRuntime cast)
+    {
+        try { cast.CleanupSelf(true); } catch { }
+        _casts.Remove(cast);
+    }
+
+    internal void TickCast(float dt)
+    {
+        UpdateFlashes(dt);
+        UpdateTempLines(dt);
+        if (ActiveSpell != MagicSpell.None)
+        {
+            UpdateSpell(dt);
+            return;
+        }
+        switch (Active)
+        {
+            case CustomWeapon.Whale: UpdateWhale(dt); break;
+            case CustomWeapon.Foil: UpdateFoil(dt); break;
+            case CustomWeapon.Droplet: UpdateDroplet(dt); break;
+            case CustomWeapon.DeathStar: UpdateDeathStar(dt); break;
+            case CustomWeapon.Spike: UpdateSpike(dt); break;
+            case CustomWeapon.Slice4D: UpdateSlice4D(dt); break;
+            case CustomWeapon.PurpleLaser: UpdatePurpleLaser(dt); break;
+        }
+    }
+
+    internal bool IsCastFinished
+    {
+        get
+        {
+            if (ActiveSpell != MagicSpell.None) return _spellState == 0;
+            switch (Active)
+            {
+                case CustomWeapon.Whale: return _whaleState == 0;
+                case CustomWeapon.Foil: return _foilPhase == 0;
+                case CustomWeapon.Droplet: return _dropState == 0;
+                case CustomWeapon.DeathStar: return _dsState == 0;
+                case CustomWeapon.Spike: return _spikeState == 0;
+                case CustomWeapon.Slice4D: return _sliceState == 0;
+                case CustomWeapon.PurpleLaser: return _plState == 0;
+                default: return true;
+            }
+        }
+    }
+
     public void OnTap(Vector3 hitPos)
     {
         try
         {
+            if (IsCast) return;
             if (!HasActive) return;
             float now = Time.unscaledTime;
             if (now - LastTapTime < 0.15f) return;
@@ -334,7 +419,10 @@ internal sealed class WeaponRuntime
 
             if (ActiveSpell != MagicSpell.None)
             {
-                if (_spellState == 0) CastSpell(hitPos);
+                var cast = NewCast();
+                cast.ActiveSpell = ActiveSpell;
+                cast.CastSpell(hitPos);
+                if (cast._spellState == 0) _casts.Remove(cast);
                 return;
             }
 
@@ -343,35 +431,64 @@ internal sealed class WeaponRuntime
                 case CustomWeapon.IceRay:
                     break;
                 case CustomWeapon.Whale:
-                    if (_whaleRoot == null) StartWhale();
+                {
+                    var cast = NewCast();
+                    cast.Active = CustomWeapon.Whale;
+                    cast.StartWhale();
+                    if (cast._whaleState == 0) _casts.Remove(cast);
                     break;
+                }
                 case CustomWeapon.Foil:
-                    if (_foilPhase == 0) StartFoil();
+                {
+                    var cast = NewCast();
+                    cast.Active = CustomWeapon.Foil;
+                    cast.StartFoil();
+                    if (cast._foilPhase == 0) _casts.Remove(cast);
                     break;
+                }
                 case CustomWeapon.Droplet:
-                    if (_dropRoot == null) StartDroplet();
+                {
+                    var cast = NewCast();
+                    cast.Active = CustomWeapon.Droplet;
+                    cast.StartDroplet();
+                    if (cast._dropState == 0) _casts.Remove(cast);
                     break;
+                }
                 case CustomWeapon.DeathStar:
-                    if (_dsRoot == null)
-                    {
-                        StartDeathStar();
-                        _dsState = 2;
-                        _dsT = 0f;
-                        _dsAim = hitPos;
-                    }
-                    else if (_dsState == 1 || _dsState == 4)
-                    {
-                        _dsState = 2;
-                        _dsT = 0f;
-                        _dsAim = hitPos;
-                    }
+                {
+                    var cast = NewCast();
+                    cast.Active = CustomWeapon.DeathStar;
+                    cast.StartDeathStar();
+                    cast._dsState = 2;
+                    cast._dsT = 0f;
+                    cast._dsAim = hitPos;
+                    if (cast._dsRoot == null) _casts.Remove(cast);
                     break;
+                }
                 case CustomWeapon.Spike:
-                    if (_spikeState == 0) StartSpike(hitPos);
+                {
+                    var cast = NewCast();
+                    cast.Active = CustomWeapon.Spike;
+                    cast.StartSpike(hitPos);
+                    if (cast._spikeState == 0) _casts.Remove(cast);
                     break;
+                }
                 case CustomWeapon.Slice4D:
-                    if (_sliceState == 0) StartSlice4D(hitPos);
+                {
+                    var cast = NewCast();
+                    cast.Active = CustomWeapon.Slice4D;
+                    cast.StartSlice4D(hitPos);
+                    if (cast._sliceState == 0) _casts.Remove(cast);
                     break;
+                }
+                case CustomWeapon.PurpleLaser:
+                {
+                    var cast = NewCast();
+                    cast.Active = CustomWeapon.PurpleLaser;
+                    cast.StartPurpleLaser(hitPos);
+                    if (cast._plState == 0) _casts.Remove(cast);
+                    break;
+                }
             }
         }
         catch { }
@@ -381,35 +498,44 @@ internal sealed class WeaponRuntime
     {
         try
         {
+            if (IsCast) { TickCast(dt); return; }
             UpdateFlashes(dt);
             UpdateTempLines(dt);
             UpdateCompletionWatch(dt);
-            if (!HasActive) return;
+
+            if (_casts.Count > 0)
+            {
+                for (int i = _casts.Count - 1; i >= 0; i--)
+                {
+                    var cast = _casts[i];
+                    try
+                    {
+                        cast.TickCast(dt);
+                        if (cast.IsCastFinished)
+                        {
+                            cast.CleanupSelf(true);
+                            _casts.RemoveAt(i);
+                        }
+                    }
+                    catch (Exception ce)
+                    {
+                        try { cast.CleanupSelf(true); } catch { }
+                        _casts.RemoveAt(i);
+                        ModMain.Instance?.LoggerInstance.Error("[Cast] tick error: " + ce.Message);
+                    }
+                }
+            }
 
             if (Active == CustomWeapon.IceRay)
             {
                 UpdateIce(dt, pointerDown, onPlanet, hitPos);
                 return;
             }
+            if (_iceShatterT >= 0f) UpdateIceShatter(dt);
 
-            if (ActiveSpell != MagicSpell.None)
-            {
-                if (pointerJustDown && onPlanet && _spellState == 0) OnTap(hitPos);
-                UpdateSpell(dt);
-                return;
-            }
+            if (!HasActive) return;
 
             if (pointerJustDown && onPlanet) OnTap(hitPos);
-
-            switch (Active)
-            {
-                case CustomWeapon.Whale: UpdateWhale(dt); break;
-                case CustomWeapon.Foil: UpdateFoil(dt); break;
-                case CustomWeapon.Droplet: UpdateDroplet(dt); break;
-                case CustomWeapon.DeathStar: UpdateDeathStar(dt); break;
-                case CustomWeapon.Spike: UpdateSpike(dt); break;
-                case CustomWeapon.Slice4D: UpdateSlice4D(dt); break;
-            }
         }
         catch { }
     }
@@ -741,33 +867,45 @@ internal sealed class WeaponRuntime
     private bool _iceBigDone;
     private Vector3 _iceTarget;
 
+    private void StopIce()
+    {
+        HideIceBeam();
+        _iceCharge = 0f;
+    }
+
+    private void UpdateIceShatter(float dt)
+    {
+        if (_iceShatterT < 0f) return;
+        _iceShatterT += dt;
+        if (PlanetApi.GetPlanetSphere(out var c, out var r))
+        {
+            {
+                Vector3 dir = UnityEngine.Random.onUnitSphere;
+                Vector3 p = c + dir * (r * (0.7f + 0.22f * UnityEngine.Random.value));
+                PlanetApi.IceDamage(p, r * 0.6f, 1f, 3f, true);
+            }
+            if (!_iceBigDone && _iceShatterT >= 0.55f)
+            {
+                _iceBigDone = true;
+                PlanetApi.IceDamage(c, r * 2.0f, 1f, 5f, true);
+                SpawnFlash(c, r * 2.6f, new Color(0.55f, 0.9f, 1f, 0.6f), 0.9f);
+            }
+        }
+        Status = "Super Ice Ray: shattering planet...";
+        if (_iceShatterT >= 1.15f)
+        {
+            _iceShatterT = -1f;
+            _iceBigDone = false;
+            _iceCharge = 0f;
+            Status = "Super Ice Ray: planet shattered! Hold again to recharge";
+        }
+    }
+
     private void UpdateIce(float dt, bool pointerDown, bool onPlanet, Vector3 hitPos)
     {
         if (_iceShatterT >= 0f)
         {
-            _iceShatterT += dt;
-            if (PlanetApi.GetPlanetSphere(out var c, out var r))
-            {
-                {
-                    Vector3 dir = UnityEngine.Random.onUnitSphere;
-                    Vector3 p = c + dir * (r * (0.7f + 0.22f * UnityEngine.Random.value));
-                    PlanetApi.Damage(p, r * 0.6f, 1f, 3f, true);
-                }
-                if (!_iceBigDone && _iceShatterT >= 0.55f)
-                {
-                    _iceBigDone = true;
-                    PlanetApi.Damage(c, r * 2.0f, 1f, 5f, true);
-                    SpawnFlash(c, r * 2.6f, new Color(0.55f, 0.9f, 1f, 0.6f), 0.9f);
-                }
-            }
-            Status = "Super Ice Ray: shattering planet...";
-            if (_iceShatterT >= 1.15f)
-            {
-                _iceShatterT = -1f;
-                _iceBigDone = false;
-                _iceCharge = 0f;
-                Status = "Super Ice Ray: planet shattered! Hold again to recharge";
-            }
+            UpdateIceShatter(dt);
             return;
         }
 
@@ -1114,11 +1252,12 @@ internal sealed class WeaponRuntime
         try
         {
             Ptn.Basis(n, out var t1, out var t2);
-            int count = UnityEngine.Random.Range(3, 6);
-            Color[] palette =
+            int count = UnityEngine.Random.Range(4, 8);
+            Color[] tones =
             {
-                new Color(0.55f, 0.43f, 0.30f), new Color(0.42f, 0.50f, 0.36f), new Color(0.38f, 0.42f, 0.56f),
-                new Color(0.60f, 0.55f, 0.45f), new Color(0.50f, 0.36f, 0.28f),
+                new Color(0.44f, 0.40f, 0.35f, 1f), new Color(0.36f, 0.33f, 0.30f, 1f),
+                new Color(0.50f, 0.45f, 0.39f, 1f), new Color(0.31f, 0.28f, 0.26f, 1f),
+                new Color(0.41f, 0.36f, 0.31f, 1f),
             };
             for (int i = 0; i < count; i++)
             {
@@ -1127,8 +1266,8 @@ internal sealed class WeaponRuntime
                 Vector3 dir = (n + t1 * (Mathf.Cos(a) * rr) + t2 * (Mathf.Sin(a) * rr)).normalized;
                 Vector3 from = c + dir * (r * 0.99f);
                 float s = r * UnityEngine.Random.Range(0.05f, 0.09f);
-                var scale = new Vector3(s, s * UnityEngine.Random.Range(0.7f, 1.1f), s * UnityEngine.Random.Range(0.8f, 1.2f));
-                var go = PlanetApi.CreatePrimitive(PrimitiveType.Cube, FxRoot, from, scale, palette[UnityEngine.Random.Range(0, palette.Length)]);
+                var scale = new Vector3(s * UnityEngine.Random.Range(0.8f, 1.25f), s * UnityEngine.Random.Range(0.6f, 1.0f), s * UnityEngine.Random.Range(0.7f, 1.2f));
+                var go = PlanetApi.CreateRock(FxRoot, UnityEngine.Random.Range(0, 4), tones[UnityEngine.Random.Range(0, tones.Length)], scale);
                 if (go == null) continue;
                 go.transform.position = from;
                 go.transform.rotation = UnityEngine.Random.rotation;
@@ -1866,13 +2005,22 @@ internal sealed class WeaponRuntime
         if (!_dropInside && distNext <= _dropRadius * 1.02f)
         {
             _dropInside = true;
+            Vector3 inDir = (next - c).normalized;
+            if (inDir.sqrMagnitude < 0.01f) inDir = _dropDir;
+            Ptn.Crater(c, r, inDir, 1.15f);
+            Ptn.Ring(c, r, inDir, 0.3f, 8, 0.09f, 3.4f);
+            SpawnFlash(c + inDir * r, r * 0.45f, new Color(0.6f, 0.88f, 1f, 0.85f), 0.35f);
         }
         else if (_dropInside && distNext > _dropRadius * 1.12f)
         {
             _dropInside = false;
+            Vector3 outDir = (next - c).normalized;
+            if (outDir.sqrMagnitude < 0.01f) outDir = _dropDir;
+            Ptn.Crater(c, r, outDir, 1.15f);
+            Ptn.Ring(c, r, outDir, 0.3f, 8, 0.09f, 3.4f);
+            SpawnFlash(c + outDir * r, r * 0.5f, new Color(0.65f, 0.9f, 1f, 0.9f), 0.4f);
             if (_dropHitsLeft > 0)
             {
-                Vector3 outDir = (next - c).normalized;
                 Vector3 rnd = UnityEngine.Random.onUnitSphere;
                 Vector3 perp = rnd - outDir * Vector3.Dot(rnd, outDir);
                 if (perp.sqrMagnitude < 0.01f) perp = Vector3.Cross(outDir, Vector3.up);
@@ -1907,10 +2055,14 @@ internal sealed class WeaponRuntime
         _dropRoot.rotation = PlanetApi.LookRot(_dropDir, Vector3.up);
 
         _dropHitCooldown -= dt;
-        if (distNext <= _dropRadius * 1.05f && _dropHitCooldown <= 0f)
+        if (distNext <= _dropRadius * 1.05f)
         {
-            _dropHitCooldown = 0.05f;
-            PlanetApi.Damage(next, _dropRadius * 0.24f, 0.9f, 2.5f, true);
+            if (_dropHitCooldown <= 0f)
+            {
+                _dropHitCooldown = 0.05f;
+                PlanetApi.Damage(next, _dropRadius * 0.24f, 0.9f, 2.5f, true);
+            }
+            PlanetApi.Damage(next, _dropRadius * 0.17f, 1f, 4.8f, true);
         }
 
         if (_dropTrail != null)
@@ -2076,12 +2228,17 @@ internal sealed class WeaponRuntime
                         }
                         _dsState = 4;
                         _dsT = 0f;
-                        Status = "Death Star: tap planet to fire again";
+                        Status = "Death Star: leaving...";
                     }
                 }
                 break;
             case 4:
-                _dsState = 1;
+                _dsT += dt;
+                {
+                    Vector3 away = (_dsRoot.position - c).normalized;
+                    _dsRoot.position += (away + Vector3.up * 0.25f) * (r * 1.6f * dt);
+                    if (_dsT >= 1.2f) CleanupDeathStar();
+                }
                 break;
         }
     }
@@ -2851,6 +3008,7 @@ internal sealed class WeaponRuntime
     private float _spellTick;
     private int _spellIndex;
     private int _spellTotal;
+    private float _massAtStart = -1f;
 
     private int _boltKind; // 1 pyroblast, 2 chaos, 3 shadow, 4 lava, 5 smite
     private Vector3 _boltFrom, _boltTo;
@@ -2859,9 +3017,19 @@ internal sealed class WeaponRuntime
     private float _boltSize, _boltRadius, _boltDmg;
     private bool _boltHit;
     private float _boltTick;
+    private Vector3 _boltPrev;
 
     private void CleanupSpell()
     {
+        if (_spellState != 0 && IsCast && ActiveSpell != MagicSpell.None)
+        {
+            try
+            {
+                float m = PlanetApi.GetMass();
+                ModMain.Instance?.LoggerInstance.Msg($"[Spell] {ActiveSpell} end mass={m:F3} start={_massAtStart:F3}");
+            }
+            catch { }
+        }
         try { if (_spellProj != null) PlanetApi.Destroy(_spellProj); } catch { }
         _spellProj = null;
         try { if (_spellRing != null) PlanetApi.Destroy(_spellRing.gameObject); } catch { }
@@ -2902,6 +3070,7 @@ internal sealed class WeaponRuntime
         _chainPts = null;
         _boltKind = 0;
         _boltHit = false;
+        CleanupVolcano();
         _spellState = 0;
         _spellT = 0f;
         _spellIndex = 0;
@@ -2926,6 +3095,7 @@ internal sealed class WeaponRuntime
             _spellTick = 0f;
             _spellIndex = 0;
             _spellTotal = 0;
+            _massAtStart = PlanetApi.GetMass();
 
             switch (ActiveSpell)
             {
@@ -3025,8 +3195,8 @@ internal sealed class WeaponRuntime
     {
         try
         {
-            _spellDur = 1.1f;
-            int n = 4;
+            int n = 24;
+            _spellDur = n * 0.05f + 0.8f;
             _chainPts = new Vector3[n];
             _chainPts[0] = _spellPos;
             for (int i = 1; i < n; i++)
@@ -3039,7 +3209,7 @@ internal sealed class WeaponRuntime
             SpawnFlash(_spellPos, _spellR * 0.5f, new Color(0.75f, 0.92f, 1f, 0.85f), 0.35f);
             Ptn.Zigzag(_spellCenter, _spellR, _spellNormal, 0.55f, 0.065f, 0.11f, 1);
             _spellIndex = 1;
-            _spellTick = 0.1f;
+            _spellTick = 0.05f;
             _spellTotal = n;
             Status = "Chain Lightning!";
         }
@@ -3169,10 +3339,47 @@ internal sealed class WeaponRuntime
         catch { }
     }
 
+    private void DamageUntilMass(float targetMass, int maxSteps, float brush, float amp)
+    {
+        try
+        {
+            if (targetMass <= 0f) return;
+            for (int i = 0; i < maxSteps; i++)
+            {
+                float m = PlanetApi.GetMass();
+                if (m < 0f) return;
+                if (m <= targetMass) break;
+                Vector3 d = UnityEngine.Random.onUnitSphere;
+                Vector3 p = _spellCenter + d * (_spellR * 0.97f);
+                Ptn.Hit(p, _spellR, brush, 1f, amp, true);
+            }
+        }
+        catch { }
+    }
+
+    private void SetRingAround(LineRenderer lr, Vector3 center, Vector3 axis, Vector3 refDir, float radius, Color color, float width)
+    {
+        if (lr == null) return;
+        try
+        {
+            PlanetApi.SetRingPositions(lr, center, axis, refDir, radius, 48);
+            lr.startColor = color;
+            lr.endColor = color;
+            lr.startWidth = width;
+            lr.endWidth = width;
+        }
+        catch { }
+    }
+
     private void UpdateSpell(float dt)
     {
         if (_spellState == 0) return;
-        if (!PlanetApi.GetPlanetSphere(out var c, out var r)) { CleanupSpell(); return; }
+        bool sphereOk = PlanetApi.GetPlanetSphere(out var c, out var r);
+        if (ActiveSpell == MagicSpell.BlackHole)
+        {
+            if (!sphereOk || PlanetApi.FindVoxel() == null) { c = _spellCenter; r = _spellR; }
+        }
+        else if (!sphereOk) { CleanupSpell(); return; }
         _spellCenter = c;
         _spellR = r;
         _spellT += dt;
@@ -3294,15 +3501,16 @@ internal sealed class WeaponRuntime
             _spellTick -= dt;
             if (_spellTick <= 0f)
             {
-                _spellTick = 0.1f;
+                _spellTick = 0.05f;
                 Vector3 a = _chainPts[_spellIndex - 1];
                 Vector3 b = _chainPts[_spellIndex];
                 SpawnLine(BuildJagged(a, b, 6, _spellR * 0.14f), new Color(0.75f, 0.92f, 1f, 1f), 0.18f * _spellU, 0.32f, true);
+                SpawnLine(BuildJagged(a, b, 4, _spellR * 0.22f), new Color(0.5f, 0.75f, 1f, 0.6f), 0.36f * _spellU, 0.24f, true);
                 SpawnFlash(b, _spellR * 0.38f, new Color(0.8f, 0.95f, 1f, 0.85f), 0.3f);
                 {
                     Vector3 bn = b - _spellCenter;
                     if (bn.sqrMagnitude < 1e-4f) bn = _spellNormal;
-                    Ptn.Zigzag(_spellCenter, _spellR, bn.normalized, 0.5f, 0.06f, 0.1f, 0);
+                    Ptn.Zigzag(_spellCenter, _spellR, bn.normalized, 0.5f, 0.065f, 0.11f, 0, true, 2.8f);
                 }
                 _spellIndex++;
             }
@@ -3471,7 +3679,8 @@ internal sealed class WeaponRuntime
                 float a = UnityEngine.Random.Range(0f, Mathf.PI * 2f);
                 Vector3 p = planeCenter + (refDir * Mathf.Cos(a) + side * Mathf.Sin(a)) * rad;
                 Vector3 onSphere = _spellCenter + (p - _spellCenter).normalized * _spellR;
-                Ptn.Hit(onSphere, _spellR, frost ? 0.07f : 0.1f, 0.9f, frost ? 1.8f : 2.6f, true);
+                if (frost) Ptn.IceHit(onSphere, _spellR, 0.09f, 0.95f, 2.6f, true);
+                else Ptn.Hit(onSphere, _spellR, 0.1f, 0.9f, 2.6f, true);
                 if (i == 0) SpawnFlash(onSphere, _spellR * 0.26f, frost ? new Color(0.7f, 0.94f, 1f, 0.7f) : new Color(0.55f, 0.25f, 0.85f, 0.7f), 0.4f);
             }
         }
@@ -3519,9 +3728,11 @@ internal sealed class WeaponRuntime
         Status = $"Armageddon! ({Mathf.Min(_spellIndex, _spellTotal)}/{_spellTotal})";
         if (_spellT >= _spellDur)
         {
-            SpawnFlash(_spellCenter, _spellR * 2.4f, new Color(1f, 0.7f, 0.3f, 0.6f), 0.9f);
-            Ptn.Global(_spellCenter, _spellR, 8, 0.2f, 3.4f);
-            PlanetApi.Damage(_spellCenter, _spellR * 2.0f, 1f, 5f, true);
+            SpawnFlash(_spellCenter, _spellR * 2.0f, new Color(1f, 0.7f, 0.3f, 0.6f), 0.9f);
+            float target = _massAtStart > 0f ? _massAtStart * 0.7f : -1f;
+            DamageUntilMass(target, 26, 0.13f, 3.0f);
+            Ptn.Global(_spellCenter, _spellR, 5, 0.1f, 2.4f);
+            ModMain.Instance?.LoggerInstance.Msg($"[Spell] Armageddon final mass={PlanetApi.GetMass():F3} target={target:F3}");
             CleanupSpell();
             Status = SpellIntro(ActiveSpell);
         }
@@ -3588,15 +3799,18 @@ internal sealed class WeaponRuntime
             _boltDmg = dmg;
             _boltHit = false;
             _boltTick = 0f;
+            _boltPrev = from;
             _spellDur = _boltDur + 0.9f;
             Vector3 dir = to - from;
             if (dir.sqrMagnitude < 1e-5f) dir = Vector3.up;
             dir = dir.normalized;
             float u = _spellU;
-            if (kind == 6)
-                _spellProj = PlanetApi.CreatePrimitive(PrimitiveType.Cube, FxRoot, from, new Vector3(0.12f, 0.12f, 0.62f) * u, color);
-            else if (kind == 7)
-                _spellProj = PlanetApi.CreatePrimitive(PrimitiveType.Cube, FxRoot, from, new Vector3(0.17f, 0.17f, 0.64f) * u, color);
+            bool arrow = kind == 6 || kind == 7 || kind == 2 || kind == 3;
+            if (arrow)
+            {
+                float len = kind == 6 ? 1.25f : (kind == 7 ? 1.35f : 1.5f);
+                _spellProj = PlanetApi.CreateArrow(FxRoot, color, len * u);
+            }
             else if (kind == 5)
                 _spellProj = PlanetApi.CreatePrimitive(PrimitiveType.Sphere, FxRoot, from, new Vector3(size * 0.7f, size * 0.7f, size * 0.7f) * u, color);
             else
@@ -3604,7 +3818,7 @@ internal sealed class WeaponRuntime
             if (_spellProj != null)
             {
                 _spellProj.transform.position = from;
-                if (kind == 6 || kind == 7)
+                if (arrow)
                 {
                     try { _spellProj.transform.rotation = PlanetApi.LookRot(dir, Vector3.up); } catch { }
                 }
@@ -3638,14 +3852,19 @@ internal sealed class WeaponRuntime
             if (_spellProj != null)
             {
                 _spellProj.transform.position = pos;
-                if (_boltKind != 6 && _boltKind != 7)
+                if (_boltKind == 6 || _boltKind == 7 || _boltKind == 2 || _boltKind == 3)
+                {
+                    Vector3 vel = pos - _boltPrev;
+                    if (vel.sqrMagnitude > 1e-8f)
+                    {
+                        try { _spellProj.transform.rotation = PlanetApi.LookRot(vel.normalized, Vector3.up); } catch { }
+                    }
+                    _boltPrev = pos;
+                }
+                else if (_boltKind != 5)
                 {
                     float s = _boltSize * _spellU * (1f + 0.12f * Mathf.Sin(Time.time * 28f));
                     _spellProj.transform.localScale = new Vector3(s, s, s);
-                }
-                else if (_boltKind == 7)
-                {
-                    try { _spellProj.transform.Rotate(new Vector3(0f, 0f, 420f * dt), Space.Self); } catch { }
                 }
             }
             _boltTick -= dt;
@@ -3744,8 +3963,8 @@ internal sealed class WeaponRuntime
                     Ptn.Hit(p, _spellR, 0.14f, 1f, 4.5f, true);
                     break;
                 case 7:
-                    Ptn.Crater(_spellCenter, _spellR, bn, 0.7f);
-                    Ptn.Star(_spellCenter, _spellR, bn, 4, 0.36f, 0.06f, 2.4f, false);
+                    Ptn.Crater(_spellCenter, _spellR, bn, 0.8f, true, true);
+                    Ptn.Star(_spellCenter, _spellR, bn, 4, 0.36f, 0.07f, 2.6f, false, true, true);
                     break;
                 default:
                     PlanetApi.Damage(p, r, 1f, 3.2f, true);
@@ -3882,7 +4101,9 @@ internal sealed class WeaponRuntime
                 }
             }
             SpawnFlash(_spellPos, _spellR * 0.55f, new Color(0.72f, 0.94f, 1f, 0.85f), 0.45f);
-            Ptn.Star(_spellCenter, _spellR, _spellNormal, 6, 0.44f, 0.06f, 2.2f);
+            Ptn.Crater(_spellCenter, _spellR, _spellNormal, 1.15f, true, true);
+            Ptn.Star(_spellCenter, _spellR, _spellNormal, 6, 0.46f, 0.09f, 3.2f, true, true, true);
+            Ptn.IceHit(_spellPos, _spellR, 0.16f, 1f, 3.6f, true);
             Status = "Frost Nova!";
         }
         catch { }
@@ -3915,7 +4136,7 @@ internal sealed class WeaponRuntime
             Vector3 pt = _spellCenter + _spellNormal * _spellR + (refDir * Mathf.Cos(a) + side * Mathf.Sin(a)) * rad;
             Vector3 onSphere = _spellCenter + (pt - _spellCenter).normalized * _spellR;
             SpawnFlash(onSphere, _spellR * 0.24f, new Color(0.72f, 0.94f, 1f, 0.75f), 0.4f);
-            Ptn.Hit(onSphere, _spellR, 0.075f, 0.95f, 2.0f, true);
+            Ptn.IceHit(onSphere, _spellR, 0.1f, 0.95f, 3.2f, true);
         }
         Status = "Frost Nova!";
         if (_spellT >= _spellDur) { CleanupSpell(); Status = SpellIntro(ActiveSpell); }
@@ -3925,8 +4146,8 @@ internal sealed class WeaponRuntime
     {
         try
         {
-            int n = 16;
-            _spellDur = n * 0.16f + 0.7f;
+            int n = 46;
+            _spellDur = n * 0.085f + 0.9f;
             _shardGos = new GameObject[n];
             _shardFrom = new Vector3[n];
             _shardTo = new Vector3[n];
@@ -3936,10 +4157,11 @@ internal sealed class WeaponRuntime
             {
                 Vector3 d = UnityEngine.Random.onUnitSphere;
                 _shardTo[i] = _spellCenter + d * (_spellR * 0.99f);
-                _shardFrom[i] = SkyAbove(_shardTo[i], _spellR * 3.0f, UnityEngine.Random.Range(-1.4f, 1.4f) * _spellR);
-                _shardT[i] = -i * 0.16f;
+                _shardFrom[i] = SkyAbove(_shardTo[i], _spellR * 3.2f, UnityEngine.Random.Range(-1.6f, 1.6f) * _spellR);
+                _shardT[i] = -i * 0.085f;
             }
             SpawnFlash(_spellPos, _spellR * 0.5f, new Color(0.7f, 0.92f, 1f, 0.75f), 0.5f);
+            Ptn.Crater(_spellCenter, _spellR, _spellNormal, 1.0f, true, true);
             Status = "Blizzard!";
         }
         catch { }
@@ -3953,21 +4175,24 @@ internal sealed class WeaponRuntime
         {
             _shardT[i] += dt;
             if (_shardT[i] < 0f || _shardHit[i]) continue;
-            float k = Mathf.Clamp01(_shardT[i] / 0.42f);
+            float k = Mathf.Clamp01(_shardT[i] / 0.55f);
             if (_shardGos[i] == null)
             {
-                var go = PlanetApi.CreatePrimitive(PrimitiveType.Sphere, FxRoot, _shardFrom[i], new Vector3(0.16f, 0.16f, 0.7f) * _spellU, new Color(0.72f, 0.92f, 1f, 1f));
+                float sz = UnityEngine.Random.Range(0.85f, 1.6f) * _spellU;
+                var go = PlanetApi.CreateTexturedQuad(FxRoot, "Mod_Snowflake", IconGen.SnowflakeTexture(), new Color(0.9f, 0.97f, 1f, 0.96f), _shardFrom[i], sz);
                 _shardGos[i] = go;
-                if (go != null)
-                {
-                    Vector3 dir = (_shardTo[i] - _shardFrom[i]).normalized;
-                    go.transform.rotation = PlanetApi.LookRot(dir, Vector3.up);
-                }
             }
             if (_shardGos[i] != null)
             {
                 Vector3 p = Vector3.Lerp(_shardFrom[i], _shardTo[i], k);
+                float wob = Mathf.Sin(_shardT[i] * 4.5f + i * 1.7f) * 0.35f;
+                Vector3 side = Vector3.Cross((_shardTo[i] - _shardFrom[i]).normalized, Vector3.up);
+                if (side.sqrMagnitude < 0.01f) side = Vector3.right;
+                p += side.normalized * (wob * _spellR * 0.18f);
                 _shardGos[i].transform.position = p;
+                var cam = Camera.main;
+                float spin = _shardT[i] * 110f * ((i % 2 == 0) ? 1f : -1f);
+                if (cam != null) { try { _shardGos[i].transform.rotation = cam.transform.rotation * Quaternion.Euler(0f, 0f, spin); } catch { } }
             }
             if (k >= 1f)
             {
@@ -3975,7 +4200,7 @@ internal sealed class WeaponRuntime
                 if (_shardGos[i] != null) { PlanetApi.Destroy(_shardGos[i]); _shardGos[i] = null; }
                 Vector3 hp = _shardTo[i];
                 SpawnFlash(hp, _spellR * 0.35f, new Color(0.75f, 0.94f, 1f, 0.85f), 0.4f);
-                Ptn.Hit(hp, _spellR, 0.07f, 0.95f, 2.4f, true);
+                Ptn.IceHit(hp, _spellR, 0.1f, 0.95f, 3.0f, true);
             }
         }
         Status = "Blizzard!";
@@ -4002,7 +4227,9 @@ internal sealed class WeaponRuntime
                 var mote = PlanetApi.CreatePrimitive(PrimitiveType.Sphere, FxRoot, _spellPos, new Vector3(0.26f, 0.26f, 0.26f) * _spellU, (i % 2 == 0) ? new Color(0.9f, 0.5f, 1f, 0.95f) : new Color(1f, 0.78f, 1f, 0.95f));
                 if (mote != null) { _spellPillars.Add(mote); _spellPillarBase.Add(_spellPos); }
             }
-            Ptn.Spiral(_spellCenter, _spellR, _spellNormal, 2.0f, 0.5f, 14, 0.08f, 2.6f);
+            Ptn.Crater(_spellCenter, _spellR, _spellNormal, 1.15f);
+            Ptn.Spiral(_spellCenter, _spellR, _spellNormal, 2.0f, 0.5f, 14, 0.09f, 3.2f);
+            Ptn.Hit(_spellPos, _spellR, 0.16f, 1f, 3.8f, true);
             Status = "Arcane Explosion!";
         }
         catch { }
@@ -4053,7 +4280,7 @@ internal sealed class WeaponRuntime
             Vector3 pt = _spellCenter + _spellNormal * _spellR + (refDir * Mathf.Cos(a) + side * Mathf.Sin(a)) * rad;
             Vector3 onSphere = _spellCenter + (pt - _spellCenter).normalized * _spellR;
             SpawnFlash(onSphere, _spellR * 0.26f, new Color(0.85f, 0.45f, 1f, 0.75f), 0.4f);
-            Ptn.Hit(onSphere, _spellR, 0.08f, 0.95f, 2.4f, true);
+            Ptn.Hit(onSphere, _spellR, 0.1f, 0.95f, 3.4f, true);
         }
         Status = "Arcane Explosion!";
         if (_spellT >= _spellDur) { CleanupSpell(); Status = SpellIntro(ActiveSpell); }
@@ -4175,7 +4402,9 @@ internal sealed class WeaponRuntime
             }
             SpawnFlash(_spellPos, _spellR * 0.8f, new Color(1f, 0.92f, 0.55f, 0.9f), 0.55f);
             SpawnFlash(_spellPos, _spellR * 0.45f, new Color(1f, 1f, 0.92f, 0.95f), 0.4f);
-            Ptn.Cross(_spellCenter, _spellR, _spellNormal, 0.5f, 0.075f, 2.6f);
+            Ptn.Crater(_spellCenter, _spellR, _spellNormal, 1.15f);
+            Ptn.Cross(_spellCenter, _spellR, _spellNormal, 0.5f, 0.09f, 3.2f);
+            Ptn.Hit(_spellPos, _spellR, 0.16f, 1f, 3.8f, true);
             Status = "Holy Nova!";
         }
         catch { }
@@ -4220,7 +4449,7 @@ internal sealed class WeaponRuntime
             Vector3 pt = _spellCenter + _spellNormal * _spellR + (refDir * Mathf.Cos(a) + side * Mathf.Sin(a)) * rad;
             Vector3 onSphere = _spellCenter + (pt - _spellCenter).normalized * _spellR;
             SpawnFlash(onSphere, _spellR * 0.24f, new Color(1f, 0.92f, 0.6f, 0.75f), 0.4f);
-            Ptn.Hit(onSphere, _spellR, 0.075f, 0.95f, 2.2f, true);
+            Ptn.Hit(onSphere, _spellR, 0.1f, 0.95f, 3.2f, true);
         }
         Status = "Holy Nova!";
         if (_spellT >= _spellDur) { CleanupSpell(); Status = SpellIntro(ActiveSpell); }
@@ -4272,6 +4501,8 @@ internal sealed class WeaponRuntime
                 _spellDiscMat = mat;
             }
             catch { }
+            Ptn.Crater(_spellCenter, _spellR, _spellNormal, 1.15f);
+            Ptn.Hit(_spellPos, _spellR, 0.16f, 1f, 3.8f, true);
             _spellIndex = 0;
             _spellTick = 0f;
             Status = "Consecration!";
@@ -4310,8 +4541,9 @@ internal sealed class WeaponRuntime
         _spellTick -= dt;
         if (_spellTick <= 0f && _spellT < total - 0.2f)
         {
-            _spellTick = 1.6f;
-            Ptn.Web(_spellCenter, _spellR, _spellNormal, 0.55f, 0.07f, 2.4f);
+            _spellTick = 1.3f;
+            Ptn.Web(_spellCenter, _spellR, _spellNormal, 0.55f, 0.085f, 3.2f);
+            Ptn.Hit(_spellPos, _spellR, 0.15f, 1f, 3.4f, true);
             SpawnFlash(_spellPos, _spellR * 0.3f, new Color(1f, 0.88f, 0.5f, 0.8f), 0.5f);
         }
         Status = "Consecration!";
@@ -4322,9 +4554,9 @@ internal sealed class WeaponRuntime
     {
         try
         {
-            _spellDur = 2.7f;
+            _spellTotal = 24;
+            _spellDur = 24 * 0.09f + 0.6f;
             _spellIndex = 0;
-            _spellTotal = 8;
             _spellTick = 0f;
             Status = "Thunderstorm!";
         }
@@ -4336,26 +4568,37 @@ internal sealed class WeaponRuntime
         _spellTick -= dt;
         if (_spellIndex < _spellTotal && _spellTick <= 0f)
         {
-            _spellTick = 0.22f;
+            _spellTick = 0.09f;
             _spellIndex++;
             Vector3 d = UnityEngine.Random.onUnitSphere;
             Vector3 p = _spellCenter + d * (_spellR * 0.97f);
             Vector3 top = SkyAbove(p, _spellR * 2.6f, UnityEngine.Random.Range(-0.6f, 0.6f) * _spellR);
-            SpawnLine(BuildJagged(top, p, 10, _spellR * 0.16f), new Color(0.78f, 0.9f, 1f, 1f), 0.24f * _spellU, 0.38f, true);
-            SpawnLine(BuildJagged(top, p, 8, _spellR * 0.1f), new Color(0.55f, 0.75f, 1f, 0.8f), 0.44f * _spellU, 0.3f, true);
+            SpawnLine(BuildJagged(top, p, 12, _spellR * 0.16f), new Color(0.85f, 0.94f, 1f, 1f), 0.26f * _spellU, 0.42f, true);
+            SpawnLine(BuildJagged(top, p, 10, _spellR * 0.1f), new Color(0.55f, 0.75f, 1f, 0.8f), 0.5f * _spellU, 0.34f, true);
+            for (int f = 0; f < 3; f++)
+            {
+                float fk = UnityEngine.Random.Range(0.35f, 0.8f);
+                Vector3 mid = Vector3.Lerp(top, p, fk);
+                Vector3 side = Vector3.Cross((p - top).normalized, UnityEngine.Random.onUnitSphere).normalized;
+                Vector3 tip = mid + (side * 0.7f + (p - top).normalized * 0.35f).normalized * (_spellR * UnityEngine.Random.Range(0.35f, 0.7f));
+                SpawnLine(BuildJagged(mid, tip, 5, _spellR * 0.08f), new Color(0.8f, 0.92f, 1f, 0.85f), 0.12f * _spellU, 0.28f, true);
+            }
             SpawnFlash(p, _spellR * 0.6f, new Color(0.8f, 0.92f, 1f, 0.85f), 0.4f);
+            SpawnFlash(top, _spellR * 0.5f, new Color(0.75f, 0.88f, 1f, 0.5f), 0.3f);
             {
                 Vector3 tn = d;
                 if (tn.sqrMagnitude < 1e-4f) tn = _spellNormal;
-                Ptn.Zigzag(_spellCenter, _spellR, tn.normalized, 0.58f, 0.062f, 0.11f, 1);
+                Ptn.Zigzag(_spellCenter, _spellR, tn.normalized, 0.5f, 0.055f, 0.1f, 1, true, 2.4f);
             }
         }
         Status = $"Thunderstorm! ({Mathf.Min(_spellIndex, _spellTotal)}/{_spellTotal})";
         if (_spellT >= _spellDur)
         {
-            SpawnFlash(_spellCenter, _spellR * 2.2f, new Color(0.75f, 0.9f, 1f, 0.6f), 0.8f);
-            Ptn.Global(_spellCenter, _spellR, 6, 0.16f, 2.8f);
-            PlanetApi.Damage(_spellCenter, _spellR * 1.8f, 1f, 4.5f, true);
+            SpawnFlash(_spellCenter, _spellR * 2.0f, new Color(0.75f, 0.9f, 1f, 0.6f), 0.8f);
+            float target = _massAtStart > 0f ? _massAtStart * 0.7f : -1f;
+            DamageUntilMass(target, 26, 0.13f, 3.0f);
+            Ptn.Global(_spellCenter, _spellR, 5, 0.1f, 2.4f);
+            ModMain.Instance?.LoggerInstance.Msg($"[Spell] Thunderstorm final mass={PlanetApi.GetMass():F3} target={target:F3}");
             CleanupSpell();
             Status = SpellIntro(ActiveSpell);
         }
@@ -4567,8 +4810,8 @@ internal sealed class WeaponRuntime
                 SpawnLine(new[] { a, b }, new Color(0.85f, 0.94f, 1f, 0.95f), 0.16f * _spellU, 0.45f, true);
                 SpawnLine(new[] { a, b }, new Color(1f, 1f, 1f, 0.9f), 0.06f * _spellU, 0.35f, false);
             }
-            Ptn.Star(_spellCenter, _spellR, _spellNormal, 8, 0.56f, 0.06f, 2.8f);
-            Ptn.Global(_spellCenter, _spellR, 12, 0.065f, 2.0f);
+            Ptn.Star(_spellCenter, _spellR, _spellNormal, 8, 0.56f, 0.1f, 14f);
+            Ptn.Global(_spellCenter, _spellR, 12, 0.08f, 10f);
             Status = "Starburst!";
         }
         catch { }
@@ -4584,7 +4827,7 @@ internal sealed class WeaponRuntime
                 Vector3 d = UnityEngine.Random.onUnitSphere;
                 SpawnFlash(_spellCenter + d * (_spellR * 0.99f), _spellR * 0.5f, new Color(0.9f, 0.96f, 1f, 0.85f), 0.55f);
             }
-            Ptn.Global(_spellCenter, _spellR, 8, 0.07f, 2.0f);
+            Ptn.Global(_spellCenter, _spellR, 8, 0.085f, 10f);
         }
         Status = "Starburst!";
         if (_spellT >= _spellDur) { CleanupSpell(); Status = SpellIntro(ActiveSpell); }
@@ -4887,7 +5130,7 @@ internal sealed class WeaponRuntime
         Vector3 right = cam != null ? cam.transform.right : Vector3.right;
         Vector3 up = cam != null ? cam.transform.up : Vector3.up;
         Vector3 fwd = cam != null ? cam.transform.forward : Vector3.forward;
-        Vector3 sweep = (right * Mathf.Lerp(-0.85f, 0.85f, k) + up * 0.15f + fwd * 0.35f).normalized;
+        Vector3 sweep = (right * Mathf.Lerp(-0.9f, 0.9f, k) + up * 0.18f - fwd * 0.85f).normalized;
         Vector3 p = _spellCenter + sweep * (_spellR * 1.0f);
         _spellTick -= dt;
         if (_spellTick <= 0f && _spellT < _spellDur - 0.15f)
@@ -4897,7 +5140,7 @@ internal sealed class WeaponRuntime
             SpawnLine(new[] { top, p }, new Color(1f, 0.92f, 0.6f, 0.95f), 0.34f * _spellU, 0.22f, true);
             SpawnLine(new[] { top, p }, new Color(1f, 1f, 0.95f, 0.95f), 0.12f * _spellU, 0.22f, false);
             SpawnFlash(p, _spellR * 0.42f, new Color(1f, 0.95f, 0.65f, 0.85f), 0.3f);
-            Ptn.Hit(p, _spellR, 0.075f, 0.95f, 2.2f, true);
+            Ptn.Hit(p, _spellR, 0.085f, 0.95f, 2.8f, true);
         }
         Status = "Sunray!";
         if (_spellT >= _spellDur) { CleanupSpell(); Status = SpellIntro(ActiveSpell); }
@@ -5071,8 +5314,8 @@ internal sealed class WeaponRuntime
                 if (_spellProj != null) { PlanetApi.Destroy(_spellProj); _spellProj = null; }
                 SpawnFlash(_spellPos, _spellR * 0.8f, new Color(0.7f, 0.94f, 1f, 0.9f), 0.5f);
                 SpawnFlash(_spellPos, _spellR * 0.4f, new Color(1f, 1f, 1f, 0.9f), 0.35f);
-                Ptn.Crater(_spellCenter, _spellR, _spellNormal, 0.9f);
-                Ptn.Star(_spellCenter, _spellR, _spellNormal, 8, 0.52f, 0.09f, 3.2f, false);
+                Ptn.Crater(_spellCenter, _spellR, _spellNormal, 0.95f, true, true);
+                Ptn.Star(_spellCenter, _spellR, _spellNormal, 8, 0.52f, 0.09f, 3.2f, false, true, true);
                 Ptn.Basis(_spellNormal, out var t1, out var t2);
                 for (int i = 0; i < 12; i++)
                 {
@@ -5128,8 +5371,8 @@ internal sealed class WeaponRuntime
                 _spellRays.Add(lr);
             }
             SpawnFlash(_spellPos, _spellR * 0.7f, new Color(0.78f, 0.92f, 1f, 0.9f), 0.45f);
-            Ptn.Ring(_spellCenter, _spellR, _spellNormal, 0.5f, 10, 0.13f, 4.0f);
-            Ptn.Ring(_spellCenter, _spellR, _spellNormal, 0.78f, 12, 0.12f, 3.6f);
+            Ptn.Ring(_spellCenter, _spellR, _spellNormal, 0.5f, 10, 0.15f, 20f);
+            Ptn.Ring(_spellCenter, _spellR, _spellNormal, 0.78f, 12, 0.14f, 18f);
             Status = "Nova!";
         }
         catch { }
@@ -5165,7 +5408,7 @@ internal sealed class WeaponRuntime
             Vector3 pt = _spellCenter + _spellNormal * _spellR + (refDir * Mathf.Cos(a) + side * Mathf.Sin(a)) * rad;
             Vector3 onSphere = _spellCenter + (pt - _spellCenter).normalized * _spellR;
             SpawnFlash(onSphere, _spellR * 0.26f, new Color(0.78f, 0.92f, 1f, 0.8f), 0.35f);
-            Ptn.Hit(onSphere, _spellR, 0.13f, 0.95f, 4.2f, true);
+            Ptn.Hit(onSphere, _spellR, 0.15f, 1f, 21f, true);
         }
         Status = "Nova!";
         if (_spellT >= _spellDur) { CleanupSpell(); Status = SpellIntro(ActiveSpell); }
@@ -5284,7 +5527,7 @@ internal sealed class WeaponRuntime
                 Vector3 hp = _shardTo[i];
                 SpawnLine(BuildJagged(SkyAbove(hp, _spellR * 2.2f, 0f), hp, 6, _spellR * 0.12f), new Color(0.75f, 0.9f, 1f, 0.95f), 0.14f * _spellU, 0.25f, true);
                 SpawnFlash(hp, _spellR * 0.3f, new Color(0.8f, 0.94f, 1f, 0.85f), 0.3f);
-                Ptn.Hit(hp, _spellR, 0.13f, 0.95f, 4.0f, true);
+                Ptn.Hit(hp, _spellR, 0.15f, 1f, 20f, true);
             }
         }
         Status = "Charged Bolt!";
@@ -5317,8 +5560,9 @@ internal sealed class WeaponRuntime
                 }
             }
             SpawnFlash(_spellPos, _spellR * 0.7f, new Color(0.72f, 0.94f, 1f, 0.85f), 0.5f);
-            Ptn.Crater(_spellCenter, _spellR, _spellNormal, 0.95f);
-            Ptn.Star(_spellCenter, _spellR, _spellNormal, 6, 0.46f, 0.08f, 3.2f, false);
+            Ptn.Crater(_spellCenter, _spellR, _spellNormal, 0.95f, true, true);
+            Ptn.Star(_spellCenter, _spellR, _spellNormal, 6, 0.46f, 0.085f, 3.2f, false, true, true);
+            Ptn.IceHit(_spellPos, _spellR, 0.16f, 1f, 3.4f, true);
             Status = "Glacial Spike!";
         }
         catch { }
@@ -5408,17 +5652,20 @@ internal sealed class WeaponRuntime
     {
         try
         {
-            _spellDur = 1.25f;
+            _spellDur = 1.35f;
             _spellIndex = 0;
-            Vector3 from = SkyAbove(_spellPos, _spellR * 2.6f, _spellR * 0.4f);
+            _spellTick = 0f;
+            var cam = Camera.main;
+            Vector3 camUp = cam != null ? cam.transform.up : Vector3.up;
+            Vector3 from = _spellPos + camUp * (_spellR * 2.8f);
             Vector3 dir = (_spellPos - from).normalized;
-            _spellProj = PlanetApi.CreatePrimitive(PrimitiveType.Cylinder, FxRoot, from, new Vector3(0.16f, 1.4f, 0.16f) * _spellU, new Color(0.94f, 0.92f, 0.84f, 1f));
+            _spellProj = PlanetApi.CreateArrow(FxRoot, new Color(0.94f, 0.92f, 0.84f, 1f), 2.2f * _spellU);
             if (_spellProj != null)
             {
                 _spellProj.transform.position = from;
-                try { _spellProj.transform.rotation = PlanetApi.LookRot(dir, Vector3.up); } catch { }
+                try { _spellProj.transform.rotation = PlanetApi.LookRot(dir, camUp); } catch { }
             }
-            SpawnFlash(_spellPos, _spellR * 0.4f, new Color(0.95f, 0.93f, 0.8f, 0.8f), 0.4f);
+            SpawnFlash(from, _spellR * 0.4f, new Color(0.95f, 0.93f, 0.8f, 0.8f), 0.4f);
             Status = "Bone Spear!";
         }
         catch { }
@@ -5426,16 +5673,27 @@ internal sealed class WeaponRuntime
 
     private void UpdateBoneSpear(float dt)
     {
-        Vector3 from = SkyAbove(_spellPos, _spellR * 2.6f, _spellR * 0.4f);
+        var cam = Camera.main;
+        Vector3 camUp = cam != null ? cam.transform.up : Vector3.up;
+        Vector3 from = _spellPos + camUp * (_spellR * 2.8f);
         if (_spellIndex == 0)
         {
-            float k = Mathf.Clamp01(_spellT / 0.35f);
+            float k = Mathf.Clamp01(_spellT / 0.32f);
+            Vector3 dir = (_spellPos - from).normalized;
             if (_spellProj != null)
             {
-                Vector3 p = Vector3.Lerp(from, _spellPos, k);
+                Vector3 p = Vector3.Lerp(from, _spellPos, k * k);
                 _spellProj.transform.position = p;
-                float s = _spellU * (1f + 0.1f * Mathf.Sin(Time.time * 30f));
-                _spellProj.transform.localScale = new Vector3(0.16f * s, 1.4f * s, 0.16f * s);
+                try { _spellProj.transform.rotation = PlanetApi.LookRot(dir, camUp); } catch { }
+                float s = _spellU * (1f + 0.08f * Mathf.Sin(Time.time * 30f));
+                _spellProj.transform.localScale = new Vector3(s, s, s);
+            }
+            _spellTick -= dt;
+            if (_spellTick <= 0f)
+            {
+                _spellTick = 0.03f;
+                Vector3 p = Vector3.Lerp(from, _spellPos, k * k);
+                SpawnFlash(p - dir * (_spellR * 0.35f), _spellR * 0.22f, new Color(0.95f, 0.93f, 0.8f, 0.7f), 0.25f);
             }
             if (k >= 1f)
             {
@@ -5443,9 +5701,11 @@ internal sealed class WeaponRuntime
                 if (_spellProj != null) { PlanetApi.Destroy(_spellProj); _spellProj = null; }
                 SpawnFlash(_spellPos, _spellR * 0.85f, new Color(0.95f, 0.93f, 0.8f, 0.9f), 0.5f);
                 SpawnFlash(_spellPos, _spellR * 0.4f, new Color(1f, 1f, 0.94f, 0.95f), 0.35f);
-                Ptn.Crater(_spellCenter, _spellR, _spellNormal, 1.0f);
+                Ptn.Crater(_spellCenter, _spellR, _spellNormal, 1.15f);
+                Ptn.Cross(_spellCenter, _spellR, _spellNormal, 0.62f, 0.11f, 4.2f);
                 Ptn.Band(_spellCenter, _spellR, _spellNormal, 0.9f, 8, 0.13f, 4.4f, 0.0f);
-                Ptn.Star(_spellCenter, _spellR, _spellNormal, 4, 0.4f, 0.075f, 2.6f, false);
+                Ptn.Star(_spellCenter, _spellR, _spellNormal, 4, 0.4f, 0.085f, 3.0f, false);
+                Ptn.Hit(_spellPos, _spellR, 0.16f, 1f, 4.8f, true);
             }
             Status = "Bone Spear!";
             return;
@@ -5558,61 +5818,212 @@ internal sealed class WeaponRuntime
         if (_spellT >= _spellDur) { CleanupSpell(); Status = SpellIntro(ActiveSpell); }
     }
 
+    private readonly List<Transform> _volCone = new List<Transform>();
+    private readonly List<Transform> _volLava = new List<Transform>();
+    private readonly List<Transform> _volSmoke = new List<Transform>();
+    private readonly List<Vector3> _volSmokeVel = new List<Vector3>();
+    private readonly List<float> _volSmokeT = new List<float>();
+    private readonly List<float> _volSmokeDur = new List<float>();
+    private readonly List<Transform> _volBombs = new List<Transform>();
+    private readonly List<Vector3> _volBombVel = new List<Vector3>();
+    private readonly List<float> _volBombT = new List<float>();
+    private Vector3 _volCraterPos;
+    private float _volCraterY;
+
+    private void CleanupVolcano()
+    {
+        try
+        {
+            foreach (var t in _volCone) if (t != null) PlanetApi.Destroy(t.gameObject);
+            foreach (var t in _volLava) if (t != null) PlanetApi.Destroy(t.gameObject);
+            foreach (var t in _volSmoke) if (t != null) PlanetApi.Destroy(t.gameObject);
+            foreach (var t in _volBombs) if (t != null) PlanetApi.Destroy(t.gameObject);
+        }
+        catch { }
+        _volCone.Clear();
+        _volLava.Clear();
+        _volSmoke.Clear();
+        _volSmokeVel.Clear();
+        _volSmokeT.Clear();
+        _volSmokeDur.Clear();
+        _volBombs.Clear();
+        _volBombVel.Clear();
+        _volBombT.Clear();
+    }
+
     private void StartVolcano()
     {
         try
         {
-            _spellDur = 2.3f;
+            _spellDur = 3.6f;
             _spellIndex = 0;
             _spellTick = 0f;
-            _spellPillars.Clear();
-            _spellPillarBase.Clear();
-            var cone = PlanetApi.CreatePrimitive(PrimitiveType.Cylinder, FxRoot, _spellPos, new Vector3(0.5f, 0.2f, 0.5f) * _spellU, new Color(0.28f, 0.16f, 0.1f, 1f));
-            if (cone != null)
+            _spellSmokeTick = 0f;
+            CleanupVolcano();
+            Vector3 n = _spellNormal;
+            Vector3 basePos = _spellPos - n * (0.22f * _spellR);
+            float u = _spellU;
+            float[] radii = { 1.35f, 1.08f, 0.84f, 0.6f, 0.38f };
+            float[] heights = { 0.3f, 0.28f, 0.26f, 0.24f, 0.22f };
+            Color[] rockCols =
             {
-                cone.transform.position = _spellPos - _spellNormal * (0.15f * _spellR);
-                cone.transform.rotation = Quaternion.FromToRotation(Vector3.up, _spellNormal);
-                _spellPillars.Add(cone);
-                _spellPillarBase.Add(_spellPos);
+                new Color(0.25f, 0.18f, 0.13f, 1f), new Color(0.31f, 0.21f, 0.14f, 1f),
+                new Color(0.37f, 0.24f, 0.15f, 1f), new Color(0.3f, 0.19f, 0.12f, 1f),
+                new Color(0.44f, 0.21f, 0.1f, 1f),
+            };
+            Quaternion rot = Quaternion.FromToRotation(Vector3.up, n);
+            float y = 0f;
+            for (int i = 0; i < radii.Length; i++)
+            {
+                float fullH = heights[i] * u;
+                float halfH = fullH * 0.5f;
+                float diam = radii[i] * 2f * u;
+                var layer = PlanetApi.CreatePrimitive(PrimitiveType.Cylinder, FxRoot, Vector3.zero, new Vector3(diam, halfH, diam), rockCols[i]);
+                if (layer != null)
+                {
+                    layer.transform.position = basePos + n * (y + halfH);
+                    layer.transform.rotation = rot;
+                    _volCone.Add(layer.transform);
+                }
+                y += fullH;
+            }
+            _volCraterY = y;
+            _volCraterPos = basePos + n * (y + 0.04f * u);
+            var crater = PlanetApi.CreatePrimitive(PrimitiveType.Cylinder, FxRoot, Vector3.zero, new Vector3(0.72f * u, 0.05f * u, 0.72f * u), new Color(1f, 0.5f, 0.08f, 1f));
+            if (crater != null)
+            {
+                crater.transform.position = _volCraterPos;
+                crater.transform.rotation = rot;
+                _volCone.Add(crater.transform);
+            }
+            Ptn.Basis(n, out var t1, out var t2);
+            for (int i = 0; i < 6; i++)
+            {
+                float a = i / 6f * Mathf.PI * 2f + 0.4f;
+                Vector3 dirR = t1 * Mathf.Cos(a) + t2 * Mathf.Sin(a);
+                var flow = PlanetApi.CreatePrimitive(PrimitiveType.Cube, FxRoot, Vector3.zero, new Vector3(0.14f, 0.06f, 0.9f) * u, new Color(1f, 0.45f, 0.08f, 1f));
+                if (flow != null)
+                {
+                    Vector3 slope = (dirR * 0.9f - n * 0.42f).normalized;
+                    Vector3 pos = basePos + n * (y * 0.6f) + dirR * (0.78f * u);
+                    flow.transform.position = pos;
+                    flow.transform.rotation = PlanetApi.LookRot(slope, n);
+                    _volLava.Add(flow.transform);
+                }
             }
             SpawnFlash(_spellPos, _spellR * 0.8f, new Color(1f, 0.45f, 0.12f, 0.9f), 0.55f);
-            Ptn.Crater(_spellCenter, _spellR, _spellNormal, 1.25f);
-            Ptn.Ring(_spellCenter, _spellR, _spellNormal, 0.46f, 8, 0.13f, 4.0f);
+            Ptn.Crater(_spellCenter, _spellR, n, 1.25f);
+            Ptn.Ring(_spellCenter, _spellR, n, 0.46f, 8, 0.13f, 4.0f);
+            ModMain.Instance?.LoggerInstance.Msg($"[Volcano] cone built layers={radii.Length} height={y:F2}");
             Status = "Volcano!";
         }
         catch { }
     }
 
+    private float _spellSmokeTick;
+
     private void UpdateVolcano(float dt)
     {
-        float grow = Mathf.Sin(Mathf.Clamp01(_spellT / 0.5f) * Mathf.PI * 0.5f);
-        float fade = 1f - Mathf.Clamp01((_spellT - 1.8f) / 0.5f);
-        if (_spellPillars.Count > 0 && _spellPillars[0] != null)
+        Vector3 n = _spellNormal;
+        float u = _spellU;
+        float fade = 1f - Mathf.Clamp01((_spellT - 2.9f) / 0.65f);
+        if (_volLava.Count > 0)
         {
-            var cone = _spellPillars[0];
-            float h = 0.55f * grow * _spellU * (0.4f + 0.6f * fade);
-            float w = 0.55f * grow * _spellU;
-            cone.transform.localScale = new Vector3(w, h, w);
-            cone.transform.position = _spellPos + _spellNormal * (h * 0.5f - 0.1f * _spellR);
+            float pulse = 0.7f + 0.3f * Mathf.Sin(_spellT * 11f);
+            for (int i = 0; i < _volLava.Count; i++)
+            {
+                var t = _volLava[i];
+                if (t == null) continue;
+                t.localScale = new Vector3(0.14f, 0.06f, 0.9f) * u * (0.55f + 0.55f * pulse) * Mathf.Max(0.05f, fade);
+            }
         }
+
         _spellTick -= dt;
-        if (_spellIndex < 6 && _spellTick <= 0f && _spellT > 0.3f)
+        if (_spellTick <= 0f && _spellT < _spellDur - 0.9f && _spellT > 0.15f)
         {
-            _spellTick = 0.22f;
-            _spellIndex++;
-            var cam = Camera.main;
-            Vector3 refDir = cam != null ? cam.transform.right : Vector3.right;
-            Vector3 side = Vector3.Cross(_spellNormal, refDir).normalized;
+            _spellTick = 0.11f;
             float a = UnityEngine.Random.Range(0f, Mathf.PI * 2f);
-            float rr = UnityEngine.Random.Range(0.35f, 0.85f);
-            Vector3 dst = _spellCenter + (_spellNormal + (refDir * Mathf.Cos(a) + side * Mathf.Sin(a)) * rr).normalized * (_spellR * 1.0f);
-            Vector3 src = _spellPos + _spellNormal * (0.5f * _spellU);
-            SpawnFlash(src, _spellR * 0.35f, new Color(1f, 0.55f, 0.15f, 0.85f), 0.35f);
-            SpawnFlash(dst, _spellR * 0.45f, new Color(1f, 0.5f, 0.15f, 0.85f), 0.4f);
-            SpawnFlash(dst, _spellR * 0.25f, new Color(1f, 0.9f, 0.5f, 0.9f), 0.3f);
-            SpawnLine(new[] { src, dst }, new Color(1f, 0.55f, 0.15f, 0.9f), 0.22f * _spellU, 0.3f, true);
-            Ptn.Hit(dst, _spellR, 0.13f, 0.95f, 4.2f, true);
+            Vector3 sideDir = (Vector3.Cross(n, UnityEngine.Random.onUnitSphere)).normalized;
+            if (sideDir.sqrMagnitude < 0.01f) sideDir = Vector3.right;
+            float sp = UnityEngine.Random.Range(3.2f, 6.4f) * u;
+            Vector3 vel = (n * sp + sideDir * UnityEngine.Random.Range(0.7f, 2.6f) * u);
+            var bomb = PlanetApi.CreatePrimitive(PrimitiveType.Sphere, FxRoot, _volCraterPos, new Vector3(0.22f, 0.22f, 0.22f) * u, (UnityEngine.Random.value > 0.4f) ? new Color(1f, 0.5f, 0.1f, 1f) : new Color(1f, 0.8f, 0.3f, 1f));
+            if (bomb != null)
+            {
+                bomb.transform.position = _volCraterPos;
+                _volBombs.Add(bomb.transform);
+                _volBombVel.Add(vel);
+                _volBombT.Add(0f);
+            }
+            SpawnFlash(_volCraterPos, _spellR * 0.34f, new Color(1f, 0.55f, 0.15f, 0.85f), 0.3f);
         }
+
+        for (int i = _volBombs.Count - 1; i >= 0; i--)
+        {
+            var t = _volBombs[i];
+            if (t == null) { _volBombs.RemoveAt(i); _volBombVel.RemoveAt(i); _volBombT.RemoveAt(i); continue; }
+            _volBombT[i] += dt;
+            Vector3 vel = _volBombVel[i];
+            vel += (-n) * (9.5f * dt);
+            Vector3 pos = t.position + vel * dt;
+            t.position = pos;
+            _volBombVel[i] = vel;
+            float bs = Mathf.Max(0.05f, (1f - _volBombT[i] * 0.35f)) * u;
+            t.localScale = new Vector3(0.22f * bs, 0.22f * bs, 0.22f * bs);
+            Vector3 rel = pos - _spellCenter;
+            bool hit = rel.magnitude <= _spellR * 1.01f || _volBombT[i] > 2.2f;
+            if (hit)
+            {
+                if (rel.magnitude <= _spellR * 1.06f)
+                {
+                    Vector3 dn = rel.sqrMagnitude > 1e-4f ? rel.normalized : n;
+                    SpawnFlash(pos, _spellR * 0.42f, new Color(1f, 0.5f, 0.15f, 0.85f), 0.4f);
+                    SpawnFlash(pos, _spellR * 0.24f, new Color(1f, 0.9f, 0.5f, 0.9f), 0.3f);
+                    Ptn.Hit(pos, _spellR, 0.12f, 0.95f, 4.0f, true);
+                }
+                PlanetApi.Destroy(t.gameObject);
+                _volBombs.RemoveAt(i);
+                _volBombVel.RemoveAt(i);
+                _volBombT.RemoveAt(i);
+            }
+        }
+
+        _spellSmokeTick -= dt;
+        if (_spellSmokeTick <= 0f && _spellT < _spellDur - 1.0f)
+        {
+            _spellSmokeTick = 0.16f;
+            float u2 = u;
+            var puff = PlanetApi.CreatePrimitive(PrimitiveType.Sphere, FxRoot, _volCraterPos + n * (0.2f * u2), new Vector3(0.3f, 0.3f, 0.3f) * u2, new Color(0.26f, 0.23f, 0.21f, 1f));
+            if (puff != null)
+            {
+                _volSmoke.Add(puff.transform);
+                Vector3 hs = (Vector3.Cross(n, UnityEngine.Random.onUnitSphere)).normalized;
+                if (hs.sqrMagnitude < 0.01f) hs = Vector3.right;
+                _volSmokeVel.Add(n * UnityEngine.Random.Range(1.1f, 2.1f) * u2 + hs * UnityEngine.Random.Range(-0.3f, 0.3f) * u2);
+                _volSmokeT.Add(0f);
+                _volSmokeDur.Add(UnityEngine.Random.Range(1.1f, 1.7f));
+            }
+        }
+        for (int i = _volSmoke.Count - 1; i >= 0; i--)
+        {
+            var t = _volSmoke[i];
+            if (t == null) { _volSmoke.RemoveAt(i); _volSmokeVel.RemoveAt(i); _volSmokeT.RemoveAt(i); _volSmokeDur.RemoveAt(i); continue; }
+            _volSmokeT[i] += dt;
+            float k = Mathf.Clamp01(_volSmokeT[i] / Mathf.Max(0.1f, _volSmokeDur[i]));
+            Vector3 vel = _volSmokeVel[i];
+            t.position += vel * dt;
+            float ss = Mathf.Lerp(0.3f, 0.85f, k) * u * (1f - Mathf.Clamp01((k - 0.6f) / 0.4f) * 0.85f);
+            t.localScale = new Vector3(ss, ss, ss);
+            if (k >= 1f)
+            {
+                PlanetApi.Destroy(t.gameObject);
+                _volSmoke.RemoveAt(i);
+                _volSmokeVel.RemoveAt(i);
+                _volSmokeT.RemoveAt(i);
+                _volSmokeDur.RemoveAt(i);
+            }
+        }
+
         Status = "Volcano!";
         if (_spellT >= _spellDur) { CleanupSpell(); Status = SpellIntro(ActiveSpell); }
     }
@@ -5748,19 +6159,21 @@ internal sealed class WeaponRuntime
         if (_spellT >= _spellDur) { CleanupSpell(); Status = SpellIntro(ActiveSpell); }
     }
 
+    private bool _bhSwallowed;
+
     private void StartBlackHole()
     {
         try
         {
-            _spellDur = 1.9f;
+            _spellDur = 4.0f;
             _spellIndex = 0;
-            _spellProj = PlanetApi.CreatePrimitive(PrimitiveType.Sphere, FxRoot, _spellPos, new Vector3(0.25f, 0.25f, 0.25f) * _spellU, new Color(0.01f, 0f, 0.02f, 1f));
-            _spellRing = CreateSpellRing("Mod_BlackHoleRing", new Color(0.55f, 0.2f, 0.95f, 0.95f), 0.34f * _spellU);
-            _spellRing2 = CreateSpellRing("Mod_BlackHoleRing2", new Color(0.9f, 0.6f, 1f, 0.9f), 0.2f * _spellU);
-            _spellRing3 = CreateSpellRing("Mod_BlackHoleRing3", new Color(0.2f, 0.05f, 0.35f, 0.9f), 0.14f * _spellU);
-            SetSpellRing(_spellRing, _spellR * 1.15f, new Color(0.55f, 0.2f, 0.95f, 0.95f), 0.34f * _spellU);
-            SetSpellRing(_spellRing2, _spellR * 0.95f, new Color(0.9f, 0.6f, 1f, 0.9f), 0.2f * _spellU);
-            SetSpellRing(_spellRing3, _spellR * 0.75f, new Color(0.2f, 0.05f, 0.35f, 0.9f), 0.14f * _spellU);
+            _spellTick = 0f;
+            _bhSwallowed = false;
+            _spellProj = PlanetApi.CreatePrimitive(PrimitiveType.Sphere, FxRoot, _spellPos, new Vector3(0.25f, 0.25f, 0.25f) * _spellU, new Color(0.004f, 0f, 0.008f, 1f));
+            _spellRing = CreateSpellRing("Mod_BlackHoleRing", new Color(0.62f, 0.28f, 1f, 0.95f), 0.34f * _spellU);
+            _spellRing2 = CreateSpellRing("Mod_BlackHoleRing2", new Color(0.95f, 0.75f, 1f, 0.9f), 0.2f * _spellU);
+            _spellRing3 = CreateSpellRing("Mod_BlackHoleRing3", new Color(0.45f, 0.15f, 0.85f, 0.75f), 0.5f * _spellU);
+            SpawnFlash(_spellPos, _spellR * 0.5f, new Color(0.4f, 0.12f, 0.8f, 0.8f), 0.5f);
             Status = "Black Hole!";
         }
         catch { }
@@ -5768,53 +6181,108 @@ internal sealed class WeaponRuntime
 
     private void UpdateBlackHole(float dt)
     {
+        var cam = Camera.main;
+        Vector3 camFwd = cam != null ? cam.transform.forward : Vector3.forward;
+        Vector3 camRight = cam != null ? cam.transform.right : Vector3.right;
+        Vector3 camUp = cam != null ? cam.transform.up : Vector3.up;
+        Vector3 center = _spellCenter;
+        float R = _spellR;
+        Vector3 bhPos = center - camFwd * (R * 1.25f);
+        float d = cam != null ? Vector3.Distance(cam.transform.position, bhPos) : R * 6f;
+        float halfV = cam != null ? cam.fieldOfView * 0.5f * Mathf.Deg2Rad : 0.52f;
+        float tanV = Mathf.Tan(halfV);
+        float aspect = (float)Screen.width / Mathf.Max(1f, Screen.height);
+        float tanH = tanV * aspect;
+        float diag = Mathf.Atan(Mathf.Sqrt(tanV * tanV + tanH * tanH));
+        float rCover = Mathf.Max(R * 1.6f, d * Mathf.Sin(diag) * 1.08f);
+
         if (_spellIndex == 0)
         {
-            float k = Mathf.Clamp01(_spellT / 1.2f);
+            float growDur = 1.9f;
+            float k = Mathf.Clamp01(_spellT / growDur);
             float sk = Mathf.SmoothStep(0f, 1f, k);
+            float rad = Mathf.Lerp(0.12f * _spellU, rCover, sk);
             if (_spellProj != null)
             {
-                float s = (0.25f + 1.0f * k) * _spellU * (1f + 0.08f * Mathf.Sin(Time.time * 22f));
-                _spellProj.transform.position = _spellPos + _spellNormal * (0.04f * _spellR);
-                _spellProj.transform.localScale = new Vector3(s, s, s);
+                _spellProj.transform.position = bhPos;
+                _spellProj.transform.localScale = new Vector3(rad * 2f, rad * 2f, rad * 2f);
             }
-            float rad = _spellR * Mathf.Lerp(1.15f, 0.08f, sk);
-            SetSpellRing(_spellRing, rad, new Color(0.55f, 0.2f, 0.95f, 0.95f), 0.34f * _spellU * (0.6f + 0.5f * k));
-            SetSpellRing(_spellRing2, rad * 0.82f, new Color(0.9f, 0.6f, 1f, 0.9f), 0.2f * _spellU * (0.6f + 0.5f * k));
-            SetSpellRing(_spellRing3, rad * 0.62f, new Color(0.2f, 0.05f, 0.35f, 0.9f), 0.14f * _spellU * (0.6f + 0.5f * k));
+            float ringR = rad * 1.08f + 0.06f * R;
+            float rk = 0.45f + 0.55f * sk;
+            SetRingAround(_spellRing, bhPos, camFwd, camRight, ringR, new Color(0.62f, 0.28f, 1f, 0.95f), 0.36f * _spellU * rk);
+            SetRingAround(_spellRing2, bhPos, camFwd, camRight, ringR * 0.92f, new Color(0.95f, 0.75f, 1f, 0.9f), 0.2f * _spellU * rk);
+            SetRingAround(_spellRing3, bhPos, camFwd, camRight, ringR * 1.16f, new Color(0.45f, 0.15f, 0.85f, 0.7f), 0.55f * _spellU * (0.4f + 0.6f * sk));
             _spellTick -= dt;
             if (_spellTick <= 0f)
             {
-                _spellTick = 0.05f;
-                var cam = Camera.main;
-                Vector3 refDir = cam != null ? cam.transform.right : Vector3.right;
-                Vector3 side = Vector3.Cross(_spellNormal, refDir).normalized;
+                _spellTick = 0.1f;
                 float ang = UnityEngine.Random.Range(0f, Mathf.PI * 2f);
-                Vector3 p = _spellCenter + _spellNormal * _spellR + (refDir * Mathf.Cos(ang) + side * Mathf.Sin(ang)) * (rad * 1.12f + _spellR * 0.05f);
-                SpawnFlash(p, _spellR * 0.22f, new Color(0.6f, 0.25f, 1f, 0.85f), 0.35f);
+                Vector3 p = bhPos + (camRight * Mathf.Cos(ang) + camUp * Mathf.Sin(ang)) * (ringR * UnityEngine.Random.Range(0.98f, 1.14f));
+                SpawnFlash(p, R * UnityEngine.Random.Range(0.12f, 0.26f), new Color(0.65f, 0.32f, 1f, 0.85f), 0.35f);
+                if (k > 0.6f)
+                {
+                    Vector3 dd = UnityEngine.Random.onUnitSphere;
+                    PlanetApi.Damage(center + dd * (R * 0.97f), R * 0.18f, 1f, 3.0f, true);
+                }
             }
+            Status = "Black Hole: devouring...";
             if (k >= 1f)
             {
                 _spellIndex = 1;
-                if (_spellProj != null) { PlanetApi.Destroy(_spellProj); _spellProj = null; }
-                SpawnFlash(_spellPos, _spellR * 1.8f, new Color(0.5f, 0.15f, 0.9f, 0.9f), 0.7f);
-                SpawnFlash(_spellPos, _spellR * 0.8f, new Color(1f, 0.9f, 1f, 0.95f), 0.45f);
-                Ptn.Crater(_spellCenter, _spellR, _spellNormal, 1.1f);
-                Ptn.Spiral(_spellCenter, _spellR, _spellNormal, 1.6f, 0.45f, 10, 0.12f, 4.0f);
-                Ptn.Ring(_spellCenter, _spellR, _spellNormal, 0.55f, 8, 0.13f, 3.8f);
-                Status = "Black Hole: BOOM!";
+                _spellTick = 0f;
+                SpawnFlash(bhPos, rCover * 1.3f, new Color(0.55f, 0.2f, 1f, 0.85f), 0.9f);
+                Status = "Black Hole: swallowing the planet!";
+            }
+        }
+        else if (_spellIndex == 1)
+        {
+            if (!_bhSwallowed)
+            {
+                _bhSwallowed = true;
+                for (int i = 0; i < 3; i++)
+                    PlanetApi.Damage(center + camUp * (R * (0.4f * (i - 1))), R * 3.6f, 1f, 9f, false);
+                PlanetApi.Damage(center, R * 4.0f, 1f, 10f, false);
+                SpawnFlash(center, R * 3.0f, new Color(0.5f, 0.18f, 0.95f, 0.9f), 0.8f);
+                ModMain.Instance?.LoggerInstance.Msg($"[BlackHole] swallowed mass={PlanetApi.GetMass():F3} rCover={rCover:F2}");
+            }
+            if (_spellProj != null)
+            {
+                _spellProj.transform.position = bhPos;
+                _spellProj.transform.localScale = new Vector3(rCover * 2.02f, rCover * 2.02f, rCover * 2.02f);
+            }
+            float ringR = rCover * 1.05f;
+            SetRingAround(_spellRing, bhPos, camFwd, camRight, ringR, new Color(0.62f, 0.28f, 1f, 0.95f), 0.5f * _spellU);
+            SetRingAround(_spellRing2, bhPos, camFwd, camRight, ringR * 0.94f, new Color(0.95f, 0.75f, 1f, 0.9f), 0.28f * _spellU);
+            SetRingAround(_spellRing3, bhPos, camFwd, camRight, ringR * 1.1f, new Color(0.45f, 0.15f, 0.85f, 0.7f), 0.7f * _spellU);
+            Status = "Black Hole: swallowing the planet!";
+            if (_spellT >= 3.1f)
+            {
+                _spellIndex = 2;
+                _spellTick = 0f;
             }
         }
         else
         {
-            float k = Mathf.Clamp01((_spellT - 1.2f) / 0.5f);
-            float rad = _spellR * Mathf.Lerp(0.08f, 1.2f, Mathf.SmoothStep(0f, 1f, k));
-            float a = 1f - k;
-            SetSpellRing(_spellRing, rad, new Color(0.55f, 0.2f, 0.95f, 0.9f * a), 0.3f * _spellU);
-            SetSpellRing(_spellRing2, rad * 0.75f, new Color(0.9f, 0.6f, 1f, 0.85f * a), 0.16f * _spellU);
-            SetSpellRing(_spellRing3, rad * 0.5f, new Color(0.2f, 0.05f, 0.35f, 0.8f * a), 0.12f * _spellU);
+            float k = Mathf.Clamp01((_spellT - 3.1f) / 0.8f);
+            float fade = 1f - k;
+            float rad = rCover * Mathf.Max(0.001f, 1f - k * k);
+            if (_spellProj != null)
+            {
+                _spellProj.transform.position = bhPos;
+                _spellProj.transform.localScale = new Vector3(rad * 2f, rad * 2f, rad * 2f);
+            }
+            float ringR = rad * 1.06f + 0.05f * R;
+            SetRingAround(_spellRing, bhPos, camFwd, camRight, ringR, new Color(0.62f, 0.28f, 1f, 0.95f * fade), 0.4f * _spellU * fade);
+            SetRingAround(_spellRing2, bhPos, camFwd, camRight, ringR * 0.92f, new Color(0.95f, 0.75f, 1f, 0.9f * fade), 0.24f * _spellU * fade);
+            SetRingAround(_spellRing3, bhPos, camFwd, camRight, ringR * 1.15f, new Color(0.45f, 0.15f, 0.85f, 0.7f * fade), 0.5f * _spellU * fade);
+            Status = "Black Hole: closing";
+            if (k >= 1f)
+            {
+                CleanupSpell();
+                Status = SpellIntro(ActiveSpell);
+                return;
+            }
         }
-        Status = "Black Hole!";
         if (_spellT >= _spellDur) { CleanupSpell(); Status = SpellIntro(ActiveSpell); }
     }
 
@@ -6010,4 +6478,222 @@ internal sealed class WeaponRuntime
         Status = "Bone Storm!";
         if (_spellT >= _spellDur) { CleanupSpell(); Status = SpellIntro(ActiveSpell); }
     }
+
+    // ================================================================ 8. PURPLE LASER
+
+    private int _plState; // 0 none, 1 countdown, 2 firing, 3 fading
+    private float _plT;
+    private Vector3 _plPos, _plCenter;
+    private float _plR, _plU = 1f;
+    private LineRenderer _plChargeLine, _plChargeRing, _plBeam, _plBeamCore, _plBeamGlow, _plRing;
+    private bool _plStruck;
+
+    private void StartPurpleLaser(Vector3 hitPos)
+    {
+        try
+        {
+            if (!PlanetApi.GetPlanetSphere(out var c, out var r)) return;
+            _plCenter = c;
+            _plR = r;
+            _plU = Mathf.Max(0.5f, r / 5f);
+            _plPos = hitPos;
+            _plState = 1;
+            _plT = 0f;
+            _plStruck = false;
+            var cam = Camera.main;
+            Vector3 up = cam != null ? cam.transform.up : Vector3.up;
+            Vector3 top = c + up * (r * 6f);
+            _plChargeLine = PlanetApi.CreateBeam(FxRoot, "Mod_PurpleCharge", new Color(0.72f, 0.4f, 1f, 0.55f), 0.12f * _plU);
+            _plChargeRing = PlanetApi.CreateRing(FxRoot, "Mod_PurpleTarget", new Color(0.78f, 0.45f, 1f, 0.85f), 0.2f * _plU, 48);
+            if (_plChargeLine != null)
+            {
+                _plChargeLine.SetPosition(0, top);
+                _plChargeLine.SetPosition(1, hitPos);
+            }
+            ModMain.Instance?.LoggerInstance.Msg("[PurpleLaser] armed; 10s countdown");
+            Status = "Purple Laser: charging 10.0 s";
+        }
+        catch { }
+    }
+
+    private void UpdatePurpleLaser(float dt)
+    {
+        bool sphereOk = PlanetApi.GetPlanetSphere(out var c, out var r);
+        if (_plStruck)
+        {
+            if (!sphereOk || PlanetApi.FindVoxel() == null) { c = _plCenter; r = _plR; }
+        }
+        else if (!sphereOk) { CleanupPurpleLaser(); return; }
+        _plCenter = c;
+        _plR = r;
+        var cam = Camera.main;
+        Vector3 up = cam != null ? cam.transform.up : Vector3.up;
+        Vector3 camFwd = cam != null ? cam.transform.forward : Vector3.forward;
+        Vector3 camRight = cam != null ? cam.transform.right : Vector3.right;
+        Vector3 axisOffset = -camFwd * (r * 1.35f);
+        _plT += dt;
+
+        switch (_plState)
+        {
+            case 1:
+            {
+                float left = Mathf.Max(0f, 10f - _plT);
+                float k = Mathf.Clamp01(_plT / 10f);
+                Vector3 top = c + up * (r * 6f) + axisOffset;
+                Vector3 surface = c + ((_plPos - c).sqrMagnitude > 1e-4f ? (_plPos - c).normalized : up) * (r * 1.0f);
+                if (_plChargeLine != null)
+                {
+                    _plChargeLine.enabled = true;
+                    float w = Mathf.Lerp(0.05f, 0.22f, k) * _plU * (1f + 0.25f * Mathf.Sin(Time.time * 16f));
+                    var col = new Color(0.72f, 0.4f, 1f, Mathf.Lerp(0.25f, 0.8f, k));
+                    try { _plChargeLine.startColor = col; _plChargeLine.endColor = col; _plChargeLine.startWidth = w; _plChargeLine.endWidth = w * 0.6f; } catch { }
+                    _plChargeLine.SetPosition(0, top);
+                    _plChargeLine.SetPosition(1, surface);
+                }
+                if (_plChargeRing != null)
+                {
+                    Vector3 n = (surface - c).normalized;
+                    float rr = r * Mathf.Lerp(0.25f, 0.62f, k) * (0.92f + 0.08f * Mathf.Sin(Time.time * 6f));
+                    PlanetApi.SetRingPositions(_plChargeRing, c + n * (r * 1.01f), n, camRight, rr, 48);
+                    var rc = new Color(0.82f, 0.5f, 1f, 0.9f);
+                    try { _plChargeRing.startColor = rc; _plChargeRing.endColor = rc; _plChargeRing.startWidth = 0.22f * _plU; _plChargeRing.endWidth = 0.22f * _plU; } catch { }
+                }
+                int sec = Mathf.CeilToInt(left);
+                if (sec != _plLastSec)
+                {
+                    _plLastSec = sec;
+                    ModMain.Instance?.LoggerInstance.Msg($"[PurpleLaser] countdown {left:F1}s mass={PlanetApi.GetMass():F3}");
+                }
+                Status = $"Purple Laser: charging {left:F1} s";
+                if (_plT >= 10f)
+                {
+                    _plState = 2;
+                    _plT = 0f;
+                    _plStruck = false;
+                    if (_plChargeLine != null) { PlanetApi.Destroy(_plChargeLine.gameObject); _plChargeLine = null; }
+                    if (_plChargeRing != null) { PlanetApi.Destroy(_plChargeRing.gameObject); _plChargeRing = null; }
+                    _plBeam = PlanetApi.CreateBeam(FxRoot, "Mod_PurpleBeamGlow", new Color(0.55f, 0.2f, 1f, 0.4f), 2.1f * r);
+                    _plBeamCore = PlanetApi.CreateBeam(FxRoot, "Mod_PurpleBeam", new Color(0.72f, 0.38f, 1f, 0.95f), 1.72f * r);
+                    _plBeamGlow = PlanetApi.CreateBeam(FxRoot, "Mod_PurpleBeamCore", new Color(0.98f, 0.9f, 1f, 1f), 0.72f * r);
+                    _plRing = PlanetApi.CreateRing(FxRoot, "Mod_PurpleShock", new Color(0.85f, 0.55f, 1f, 0.95f), 0.4f * _plU, 48);
+                    ModMain.Instance?.LoggerInstance.Msg("[PurpleLaser] firing");
+                    Status = "Purple Laser: FIRING!";
+                }
+                break;
+            }
+            case 2:
+            {
+                float drop = Mathf.Clamp01(_plT / 0.3f);
+                Vector3 top = c + up * (r * 6f) + axisOffset;
+                Vector3 bottom = c - up * (r * 6f) + axisOffset;
+                Vector3 end = Vector3.Lerp(top, bottom, drop * drop);
+                float pulse = 1f + 0.06f * Mathf.Sin(Time.time * 40f);
+                SetBeam(_plBeam, top, end, 2.1f * r * pulse);
+                SetBeam(_plBeamCore, top, end, 1.72f * r * pulse);
+                SetBeam(_plBeamGlow, top, end, 0.72f * r * pulse);
+                if (_plRing != null)
+                {
+                    float rk = Mathf.Clamp01(_plT / 1.1f);
+                    float rr = r * Mathf.Lerp(0.7f, 2.2f, Mathf.SmoothStep(0f, 1f, rk));
+                    PlanetApi.SetRingPositions(_plRing, c, up, camRight, rr, 48);
+                    var rc = new Color(0.85f, 0.55f, 1f, 0.95f * (1f - rk));
+                    try { _plRing.startColor = rc; _plRing.endColor = rc; _plRing.startWidth = 0.5f * _plU * (1f - rk * 0.5f); _plRing.endWidth = _plRing.startWidth; } catch { }
+                }
+                if (!_plStruck && drop >= 1f)
+                {
+                    _plStruck = true;
+                    SpawnFlash(c, r * 4.5f, new Color(0.72f, 0.38f, 1f, 0.95f), 1.0f);
+                    SpawnFlash(c, r * 2.4f, new Color(1f, 0.95f, 1f, 1f), 0.6f);
+                    for (int i = 0; i < 10; i++)
+                    {
+                        Vector3 d = UnityEngine.Random.onUnitSphere;
+                        SpawnFlash(c + d * (r * UnityEngine.Random.Range(0.3f, 1.3f)), r * UnityEngine.Random.Range(0.5f, 1.1f), new Color(0.75f, 0.42f, 1f, 0.9f), UnityEngine.Random.Range(0.5f, 1.0f));
+                    }
+                    for (int i = 0; i < 3; i++)
+                        PlanetApi.Damage(c + up * (r * (0.4f * (i - 1))), r * 3.6f, 1f, 9f, false);
+                    PlanetApi.Damage(c, r * 4.0f, 1f, 10f, false);
+                    ModMain.Instance?.LoggerInstance.Msg($"[PurpleLaser] strike mass={PlanetApi.GetMass():F3}");
+                }
+                Status = "Purple Laser: annihilating!";
+                if (_plT >= 1.9f)
+                {
+                    _plState = 3;
+                    _plT = 0f;
+                }
+                break;
+            }
+            case 3:
+            {
+                float k = Mathf.Clamp01(_plT / 0.7f);
+                float fade = 1f - k;
+                Vector3 top = c + up * (r * 6f) + axisOffset;
+                Vector3 bottom = c - up * (r * 6f) + axisOffset;
+                SetBeamFade(_plBeam, top, bottom, 2.1f * r * fade, fade);
+                SetBeamFade(_plBeamCore, top, bottom, 1.72f * r * fade, fade);
+                SetBeamFade(_plBeamGlow, top, bottom, 0.72f * r * fade, fade);
+                Status = "Purple Laser: fading";
+                if (k >= 1f) CleanupPurpleLaser();
+                break;
+            }
+        }
+    }
+
+    private int _plLastSec = -1;
+
+    private void SetBeam(LineRenderer lr, Vector3 a, Vector3 b, float width)
+    {
+        if (lr == null) return;
+        try
+        {
+            lr.enabled = true;
+            lr.startWidth = width;
+            lr.endWidth = width;
+            lr.SetPosition(0, a);
+            lr.SetPosition(1, b);
+        }
+        catch { }
+    }
+
+    private void SetBeamFade(LineRenderer lr, Vector3 a, Vector3 b, float width, float alpha)
+    {
+        if (lr == null) return;
+        try
+        {
+            lr.enabled = true;
+            lr.startWidth = width;
+            lr.endWidth = width;
+            lr.SetPosition(0, a);
+            lr.SetPosition(1, b);
+            var c0 = lr.startColor; c0.a *= alpha;
+            var c1 = lr.endColor; c1.a *= alpha;
+            lr.startColor = c0;
+            lr.endColor = c1;
+        }
+        catch { }
+    }
+
+    private void CleanupPurpleLaser()
+    {
+        try
+        {
+            if (_plChargeLine != null) PlanetApi.Destroy(_plChargeLine.gameObject);
+            if (_plChargeRing != null) PlanetApi.Destroy(_plChargeRing.gameObject);
+            if (_plBeam != null) PlanetApi.Destroy(_plBeam.gameObject);
+            if (_plBeamCore != null) PlanetApi.Destroy(_plBeamCore.gameObject);
+            if (_plBeamGlow != null) PlanetApi.Destroy(_plBeamGlow.gameObject);
+            if (_plRing != null) PlanetApi.Destroy(_plRing.gameObject);
+        }
+        catch { }
+        _plChargeLine = null;
+        _plChargeRing = null;
+        _plBeam = null;
+        _plBeamCore = null;
+        _plBeamGlow = null;
+        _plRing = null;
+        _plState = 0;
+        _plT = 0f;
+        _plStruck = false;
+        _plLastSec = -1;
+    }
+
 }

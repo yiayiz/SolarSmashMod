@@ -55,7 +55,7 @@ internal sealed class ModUi
     private Il2CppTMPro.TextMeshProUGUI _collapseLabel;
     private Il2CppTMPro.TextMeshProUGUI _titleText;
 
-    private readonly Image[] _weaponImgs = new Image[7];
+    private readonly Image[] _weaponImgs = new Image[8];
     private readonly Image[] _magicImgs = new Image[MagicPerPage];
 
     private WeaponRuntime _rt;
@@ -81,6 +81,7 @@ internal sealed class ModUi
         "Death Star",
         "Photoid Spike",
         "4D Slice",
+        "Purple Laser",
     };
 
     internal static readonly string[] WeaponLabelsZh =
@@ -92,6 +93,7 @@ internal sealed class ModUi
         "死星",
         "光粒钉",
         "四维切割",
+        "紫光灭世",
     };
 
     internal static readonly CustomWeapon[] WeaponOrder =
@@ -103,6 +105,7 @@ internal sealed class ModUi
         CustomWeapon.DeathStar,
         CustomWeapon.Spike,
         CustomWeapon.Slice4D,
+        CustomWeapon.PurpleLaser,
     };
 
     internal static readonly string[] SpellLabelsEn =
